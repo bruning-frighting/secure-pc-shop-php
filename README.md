@@ -1,58 +1,96 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SecurePC
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Website bán linh kiện máy tính, xây dựng theo hướng secure-by-design và kiểm thử theo OWASP Top 10:2025.
 
-## About Laravel
+**Stack:** Laravel 13 · PHP 8.4 · SQL Server 2022 (triển khai) · SQLite (test/dev) · nginx · Docker Compose · Tailwind/Vite.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Tính năng
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Cửa hàng: danh mục, tìm kiếm, giỏ hàng, đặt hàng (COD, chuyển khoản, VNPay, MoMo), tra cứu đơn bằng OTP, đánh giá sản phẩm.
+- Tài khoản: đăng ký xác minh email, đăng nhập, quên mật khẩu, 2FA (OTP email/SMS, TOTP), passkey (WebAuthn).
+- Quản trị: sản phẩm và ảnh, danh mục, đơn hàng, khóa/mở khách hàng, nhật ký bảo mật. Admin bắt buộc có 2FA.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Biện pháp bảo mật chính
 
-## Learning Laravel
+| Lĩnh vực | Cách làm |
+|---|---|
+| Mật khẩu | Argon2id (m=65536, t=3, p=2), chính sách độ mạnh |
+| Dữ liệu cá nhân | AES-256-GCM ở cột `*_enc` (`FieldCrypto`), HMAC cho `phone_hash` |
+| Phiên | Hết hạn rảnh 30 phút, tuyệt đối 8 giờ, vô hiệu hóa qua `session_version` |
+| Đăng nhập | Khóa 15 phút sau 5 lần sai, OTP tối đa 5 lần thử |
+| Truy cập | Deny by default, `RequireRole`, `RequireAdmin2fa`, kiểm quyền theo từng đơn hàng |
+| Đầu vào | FormRequest allowlist, ORM tham số hóa, Blade auto-escape |
+| Header | CSP có nonce, HSTS, X-Frame-Options DENY |
+| Thanh toán | Kiểm chữ ký IPN (VNPay, MoMo), đối chiếu số tiền, khóa dòng khi trừ kho |
+| Hạ tầng | nginx: TLS 1.2+, giới hạn tốc độ, chặn file ẩn/mã nguồn; container non-root, `read_only`, `cap_drop: ALL` |
+| CSDL | Tài khoản ứng dụng quyền tối thiểu, TLS bắt buộc, TDE, SQL Audit |
+| Nhật ký | `SecurityLog` ghi `security_events` và kênh `security`, cảnh báo email |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Yêu cầu
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.4 với `pdo_sqlsrv` (chỉ khi dùng SQL Server), Composer 2, Node.js (để build Vite).
+- Docker và Docker Compose cho triển khai đầy đủ.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Chạy nhanh (phát triển, SQLite)
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer setup            # cài phụ thuộc, tạo .env, key, migrate, build asset
+php artisan secrets:generate   # sinh DATA_ENCRYPTION_KEY, OTP_HMAC_KEY (xem --help)
+composer dev              # chạy máy chủ phát triển
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Đặt `DB_CONNECTION=sqlite` trong `.env` khi chạy cục bộ. Không dùng cấu hình này cho production.
 
-## Contributing
+## Triển khai (Docker Compose + SQL Server)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+python scripts/gen_secrets.py     # tạo .env và .env.admin (quyền 600, không commit)
+scripts/make_cert.sh              # chứng chỉ TLS cho nginx và SQL Server
+scripts/setup_db.sh               # dựng CSDL, tài khoản shop_app, dữ liệu mẫu
+docker compose up -d --build
+```
 
-## Code of Conduct
+- App chỉ nhận `.env` (tài khoản `shop_app`). Tài khoản `sa` và quản trị ban đầu chỉ nằm ở `.env.admin`, chỉ service `db` và `setup` dùng.
+- Cổng 1433 không publish ra host. Chỉ nginx mở cổng 80/443.
+- Sao lưu và khôi phục: `php artisan db:backup`, `php artisan db:restore <file.bak>` (kiểm SHA-256).
+- Kiểm tra cấu hình CSDL: `python scripts/check_db_security.py`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Kiểm thử
 
-## Security Vulnerabilities
+```bash
+composer test            # toàn bộ test
+composer test:owasp      # bộ Owasp2025 (A01..A10)
+composer audit           # kiểm tra lỗ hổng phụ thuộc
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Kết quả lần chạy gần nhất: 187 test, 185 đạt, 0 lỗi, 2 bỏ qua, 809 assertion. Hai test bỏ qua cần môi trường thật: E2E qua nginx (`E2E_BASE_URL`) và kiểm thử đồng thời trên `sqlsrv`.
 
-## License
+## Trạng thái kiểm chứng
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- Đã kiểm chứng: toàn bộ bộ test trên SQLite, giao diện chạy cục bộ trên SQLite.
+- **Chưa kiểm chứng:** build image Docker, chạy trên SQL Server, nginx thật, ghim digest image, cổng VNPay/MoMo thật, passkey trên trình duyệt thật.
+- Lỗi đã biết: CSP `form-action` thiếu `'self'` (`app/Http/Middleware/SecurityHeaders.php`); `resources/views/shop/product.blade.php` có `@if` hiện thành chữ thô.
+
+## Cấu trúc thư mục
+
+```
+app/Http/              controller, middleware, FormRequest
+app/Services/          nghiệp vụ: checkout, thanh toán, OTP, mã hóa, nhật ký
+app/Support/           tiện ích: giỏ hàng, upload ảnh, redirect an toàn
+database/              migration, seeder, script SQL Server 01..06
+deploy/                nginx, php-fpm, php.ini
+resources/views/       giao diện Blade
+routes/                web.php nạp shop.php, auth.php, admin.php
+tests/                 Unit, Feature, Feature/Owasp2025
+docs/                  TAI_LIEU_BAO_MAT.md
+reports/               báo cáo kiểm thử và đồ án
+```
+
+## Tài liệu
+
+- [Tài liệu bảo mật và triển khai](docs/TAI_LIEU_BAO_MAT.md)
+- [Báo cáo kiểm thử](reports/bao_cao_kiem_thu.md)
+
+## Giấy phép
+
+Chưa khai báo giấy phép. Thêm tệp `LICENSE` trước khi công khai repo.
