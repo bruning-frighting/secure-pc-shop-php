@@ -1,0 +1,23 @@
+{
+  "_source": "Flask app/address.py loaded directly with Python 3.12 (app/__init__.py and Flask not executed). Only normalize_phone and is_valid_mobile were captured.",
+  "normalize_phone": {
+    "+84 912 345 678": "0912345678",
+    "0912345678": "0912345678",
+    "84912345678": "0912345678",
+    "091-234-5678": "0912345678",
+    "0123456789": "0123456789",
+    "12345": "12345",
+    "+1 415 555 0100": "+14155550100",
+    "": ""
+  },
+  "is_valid_mobile": {
+    "+84 912 345 678": true,
+    "0912345678": true,
+    "84912345678": true,
+    "091-234-5678": true,
+    "0123456789": false,
+    "12345": false,
+    "+1 415 555 0100": false,
+    "": false
+  }
+}

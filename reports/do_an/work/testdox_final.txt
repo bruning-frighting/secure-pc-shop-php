@@ -1,0 +1,255 @@
+PHPUnit 12.5.50 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.28
+Configuration: C:\Users\tttho\Downloads\secure-pc-shop\secure-pc-shop-php\phpunit.xml
+
+Time: 00:28.623, Memory: 72.00 MB
+
+[4mA01Broken Access Control (Tests\Feature\Owasp2025\A01BrokenAccessControl)[0m
+[32m ✔ [0mCustomer cannot open admin
+[32m ✔ [0mGuest is redirected from admin to login
+[32m ✔ [0mAdmin without 2fa is sent to security page
+[32m ✔ [0mMember cannot read another members order
+[32m ✔ [0mGuest cannot view order without session
+[32m ✔ [0mMass assignment cannot set role
+[32m ✔ [0mMockpay is never enabled in production
+
+[4mA02Security Misconfiguration (Tests\Feature\Owasp2025\A02SecurityMisconfiguration)[0m
+[32m ✔ [0mPublic page sends hardened security headers
+[32m ✔ [0mHsts is sent only when https is configured
+[32m ✔ [0mSession cookie is http only lax and secure under https
+[32m ✔ [0mSession cookie name is host prefixed when https
+[32m ✔ [0mDebug is disabled in production configuration
+[32m ✔ [0mSensitive files are not served by the application
+[32m ✔ [0mNginx config denies sources dotfiles and php outside front controller
+[32m ✔ [0mNginx forwarded headers overwrite client values
+[32m ✔ [0mUpload limits are consistent between nginx and php
+[32m ✔ [0mPhp ini hardening directives
+[32m ✔ [0mPhp fpm pool runs no user override and executes only php
+[32m ✔ [0mContainer runs as non root and does not expose versions
+[32m ✔ [0mCompose hardens containers and publishes only web ports
+[36m ↩ [0mNginx rejects dotfiles and oversized bodies end to end
+
+[4mA03Supply Chain (Tests\Feature\Owasp2025\A03SupplyChain)[0m
+[32m ✔ [0mComposer lock matches declared dependencies
+[32m ✔ [0mRuntime requirements contain no dev tooling
+[32m ✔ [0mComposer scripts expose audit and strict validation
+[32m ✔ [0mComposer validate strict passes
+[32m ✔ [0mComposer audit finds no known advisories
+[32m ✔ [0mProduction install excludes dev packages
+[32m ✔ [0mDockerfile base images use exact version tags
+[32m ✔ [0mDockerfile installs only production dependencies and runs audit
+[32m ✔ [0mDockerignore keeps secrets and vendor out of the image
+[32m ✔ [0mCompose images are pinned to explicit versions
+[32m ✔ [0mViews load no third party scripts or styles
+
+[4mA04Cryptographic Failures (Tests\Feature\Owasp2025\A04CryptographicFailures)[0m
+[32m ✔ [0mNew password hashes use argon2id with required cost
+[32m ✔ [0mPassword hash created by flask still verifies
+[32m ✔ [0mFlask field ciphertext decrypts in php
+[32m ✔ [0mField encryption uses random nonce and round trips
+[32m ✔ [0mTampered ciphertext fails closed
+[32m ✔ [0mWrong length data key is refused
+[32m ✔ [0mPhone hash matches flask hmac
+[32m ✔ [0mOtp is bound to purpose and user
+[32m ✔ [0mSecret comparisons use constant time hash equals
+[32m ✔ [0mNo weak hash or insecure random in application code
+[32m ✔ [0mOtp key is separate from app key
+[32m ✔ [0mDatabase connection requires encryption and certificate validation
+[32m ✔ [0mCompose enforces tls to sql server with mounted ca
+[32m ✔ [0mSql server key material is not mounted into app
+
+[4mA05Injection (Tests\Feature\Owasp2025\A05Injection)[0m
+[32m ✔ [0mSql injection payload in search returns nothing and breaks nothing
+[32m ✔ [0mLike wildcards in search are escaped
+[32m ✔ [0mReflected search query is escaped
+[32m ✔ [0mReview with html is stored but rendered escaped
+[32m ✔ [0mOrder recipient name with markup is rejected
+[32m ✔ [0mSort parameter cannot inject sql
+[32m ✔ [0mProduct id string cannot inject into cart
+
+[4mA06Insecure Design (Tests\Feature\Owasp2025\A06InsecureDesign)[0m
+[32m ✔ [0mClient supplied price is ignored at checkout
+[32m ✔ [0mQuantity outside limits is rejected or clamped
+[32m ✔ [0mTampered session quantity is capped at limit
+[32m ✔ [0mLimited stock cannot be oversold sequentially
+[32m ✔ [0mCart line limit is enforced in session
+[36m ↩ [0mConcurrent checkout for last unit is serialized
+[32m ✔ [0mPayment method outside allowlist is rejected
+
+[4mA07Authentication Failures (Tests\Feature\Owasp2025\A07AuthenticationFailures)[0m
+[32m ✔ [0mUnknown user and wrong password get identical response
+[32m ✔ [0mLocked account rejects even correct password
+[32m ✔ [0mTotp code cannot be brute forced across new sessions
+[32m ✔ [0mLogin failure is logged without raw identifier
+[32m ✔ [0mSession from before password change is revoked
+[32m ✔ [0mPasskey auth finish without begin is rejected
+
+[4mA08Integrity Failures (Tests\Feature\Owasp2025\A08IntegrityFailures)[0m
+[32m ✔ [0mVnpay ipn with bad signature is rejected and order untouched
+[32m ✔ [0mVnpay ipn with tampered amount is rejected
+[32m ✔ [0mVnpay ipn with valid signature marks paid once and replay is rejected
+[32m ✔ [0mPayment after cancel does not mark order paid
+[32m ✔ [0mMomo ipn with bad signature returns 400
+[32m ✔ [0mMomo ipn with valid signature marks paid
+
+[4mA09Logging Alerting (Tests\Feature\Owasp2025\A09LoggingAlerting)[0m
+[32m ✔ [0mFailed login is recorded without full identifier
+[32m ✔ [0mIdentifiers are masked before logging
+[32m ✔ [0mControl characters cannot forge log lines
+[32m ✔ [0mEvery required security event is emitted by application code
+[32m ✔ [0mCritical event sends alert email once per cooldown
+[32m ✔ [0mLogin flood raises alert after threshold
+[32m ✔ [0mSecurity logs are visible only to admins with 2fa
+[32m ✔ [0mSecurity channel is configured for file logging
+[32m ✔ [0mUser identifier not stored in security user agent or ip fields
+[32m ✔ [0mUser model is referenced for event attribution
+
+[4mA10Exceptional Conditions (Tests\Feature\Owasp2025\A10ExceptionalConditions)[0m
+[32m ✔ [0mUnhandled exception returns generic 500 without internals
+[32m ✔ [0mUnknown route returns 404 with generic page
+[32m ✔ [0mWrong method returns 405 not a server error
+[32m ✔ [0mCustomer on admin area is refused without leaking data
+[32m ✔ [0mRepeated login attempts are throttled with 429
+[32m ✔ [0mMalformed json to payment ipn is rejected without crash
+[32m ✔ [0mMalformed passkey payload returns client error
+[32m ✔ [0mOversized or invalid image is refused with domain exception
+[32m ✔ [0mMail delivery failure fails closed with domain error
+
+[4mAccount (Tests\Feature\Auth\Account)[0m
+[32m ✔ [0mProfile page requires login
+[32m ✔ [0mChanging phone requires current password
+[32m ✔ [0mChange password requires correct current password
+[32m ✔ [0mUser cannot view another users order
+
+[4mAddress (Tests\Unit\Address)[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m[36m+84[2m·[22m912[2m·[22m345[2m·[22m678[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m[36m0912345678[0m
+[32m ✔ [0mPhone normalization matches flask[2m with data set [22m[36m0[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m[36m091-234-5678[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m[36m0123456789[0m
+[32m ✔ [0mPhone normalization matches flask[2m with data set [22m[36m1[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m[36m+1[2m·[22m415[2m·[22m555[2m·[22m0100[0m
+[32m ✔ [0mPhone normalization matches flask[2m with [22m
+[32m ✔ [0mProvince choices have placeholder first
+[32m ✔ [0mWard choices without province only placeholder
+[32m ✔ [0mWard must belong to province
+
+[4mAdmin Access (Tests\Feature\Admin\AdminAccess)[0m
+[32m ✔ [0mAdmin pages render for admin
+[32m ✔ [0mAdmin product edit and category edit render
+[32m ✔ [0mCustomer gets 403 on admin pages
+
+[4mAdmin Order (Tests\Feature\Admin\AdminOrder)[0m
+[32m ✔ [0mInvalid status transition is rejected
+[32m ✔ [0mMarking paid without matching transaction is rejected
+[32m ✔ [0mCancel restores stock exactly once
+[32m ✔ [0mUndecryptable customer field fails closed
+[32m ✔ [0mBank confirmation rejected for cod order
+
+[4mAdmin Product (Tests\Feature\Admin\AdminProduct)[0m
+[32m ✔ [0mToggle ignores referer and returns to product list
+[32m ✔ [0mPhp file disguised as jpg is rejected
+[32m ✔ [0mValid png is reencoded to webp
+[32m ✔ [0mDecompression bomb dimensions are rejected
+[32m ✔ [0mMore than six images are rejected
+
+[4mAdmin User And Log (Tests\Feature\Admin\AdminUserAndLog)[0m
+[32m ✔ [0mAdmin cannot lock own account
+[32m ✔ [0mAdmin cannot lock another admin
+[32m ✔ [0mLocking customer bumps session version and clears lockout
+[32m ✔ [0mLog page shows security events
+
+[4mCart (Tests\Feature\Shop\Cart)[0m
+[32m ✔ [0mAdd stores quantity capped by stock and limit
+[32m ✔ [0mOut of stock product cannot be added
+[32m ✔ [0mCart view shows database price and line total
+[32m ✔ [0mUpdate and remove change cart
+[32m ✔ [0mAdmin is redirected away from cart
+
+[4mCheckout (Tests\Feature\Shop\Checkout)[0m
+[32m ✔ [0mGuest can place cod order and stock is reduced
+[32m ✔ [0mGuest sees own order on done page
+[32m ✔ [0mAnother guest cannot view order
+[32m ✔ [0mGuest can cancel own pending order and stock is restored
+[32m ✔ [0mOnline order redirects to payment page
+[32m ✔ [0mLookup sends otp and verify shows order
+[32m ✔ [0mLookup with wrong phone does not reveal order
+[32m ✔ [0mMock vnpay gateway rejects bad request and renders valid one
+
+[4mDb Commands (Tests\Unit\DbCommands)[0m
+[32m ✔ [0mGo lines split batches and render escapes values
+[32m ✔ [0mDatabase name with injection characters is rejected
+[32m ✔ [0mSecrets generate fills missing keys without printing them
+[32m ✔ [0mRestore refuses when checksum sidecar does not match
+[32m ✔ [0mRestore refuses when checksum sidecar is missing
+[32m ✔ [0mRestore only uses file name inside backup dir
+
+[4mField Crypto (Tests\Unit\FieldCrypto)[0m
+[32m ✔ [0mRound trip and null passthrough
+[32m ✔ [0mNonce is random per encryption
+[32m ✔ [0mTampered ciphertext fails closed
+[32m ✔ [0mPhone hash is deterministic and not plain
+
+[4mLike (Tests\Unit\Like)[0m
+[32m ✔ [0mWildcards are escaped
+[32m ✔ [0mPlain text unchanged
+
+[4mLogin (Tests\Feature\Auth\Login)[0m
+[32m ✔ [0mLogin page renders
+[32m ✔ [0mCorrect password logs in and regenerates session
+[32m ✔ [0mWrong password and unknown email return identical message
+[32m ✔ [0mFailed login is logged without raw email
+[32m ✔ [0mAccount locks after five failures and rejects correct password
+[32m ✔ [0mUnverified email is sent to verify page
+[32m ✔ [0mLogout requires post and ends session
+
+[4mPassword Policy (Tests\Unit\PasswordPolicy)[0m
+[32m ✔ [0mStrong password has no problems
+[32m ✔ [0mShort password reported
+[32m ✔ [0mPassword containing email reported
+
+[4mPassword Reset (Tests\Feature\Auth\PasswordReset)[0m
+[32m ✔ [0mReset via unverified phone sends nothing
+[32m ✔ [0mReset with correct code changes password and revokes sessions
+[32m ✔ [0mReset with wrong code keeps old password
+[32m ✔ [0mForgot for unknown account gives same redirect
+
+[4mPasswords (Tests\Unit\Passwords)[0m
+[32m ✔ [0mHash is argon2id and verifies
+[32m ✔ [0mMissing hash never verifies
+[32m ✔ [0mDummy verify runs without error
+
+[4mRegister (Tests\Feature\Auth\Register)[0m
+[32m ✔ [0mRegister creates unverified customer and ignores mass assignment
+[32m ✔ [0mHoneypot filled is blocked and logged
+[32m ✔ [0mDuplicate email is refused without creating or changing account
+[32m ✔ [0mCorrect email code verifies account
+[32m ✔ [0mWrong email code is rejected
+
+[4mSafe Redirect (Tests\Unit\SafeRedirect)[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mexternal[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mprotocol-relative[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mbackslash[2m·[22mhost[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mjavascript[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mempty[0m
+[32m ✔ [0mExternal or unsafe targets rejected[2m with [22m[36mnull[0m
+[32m ✔ [0mLocal path accepted
+
+[4mShop Pages (Tests\Feature\Shop\ShopPages)[0m
+[32m ✔ [0mHome lists active products
+[32m ✔ [0mProduct page renders for active product
+[32m ✔ [0mInactive product is not found
+[32m ✔ [0mCategory page shows only its products
+[32m ✔ [0mSearch finds matching product and respects sort whitelist
+[32m ✔ [0mStatic policy pages render
+[32m ✔ [0mReview requires login
+
+[4mTwo Factor (Tests\Feature\Auth\TwoFactor)[0m
+[32m ✔ [0mPassword with totp goes to second factor page before login
+[32m ✔ [0mValid totp code completes login
+[32m ✔ [0mTotp bruteforce is locked even when starting new sessions
+
+[30;42mOK, but some tests were skipped![0m
+[30;42mTests: 187[0m[30;42m, Assertions: 809[0m[30;42m, Skipped: 2[0m[30;42m.[0m
+{"tool":"phpunit","result":"passed","tests":187,"passed":185,"assertions":809,"duration_ms":28624,"skipped":2}

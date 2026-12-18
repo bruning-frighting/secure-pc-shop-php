@@ -1,0 +1,121 @@
+PHPUnit 12.5.50 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.4.28
+Configuration: C:\Users\tttho\Downloads\secure-pc-shop\secure-pc-shop-php\phpunit.xml
+
+Time: 00:18.308, Memory: 66.00 MB
+
+[4mA01Broken Access Control (Tests\Feature\Owasp2025\A01BrokenAccessControl)[0m
+[32m ✔ [0mCustomer cannot open admin
+[32m ✔ [0mGuest is redirected from admin to login
+[32m ✔ [0mAdmin without 2fa is sent to security page
+[32m ✔ [0mMember cannot read another members order
+[32m ✔ [0mGuest cannot view order without session
+[32m ✔ [0mMass assignment cannot set role
+[32m ✔ [0mMockpay is never enabled in production
+
+[4mA02Security Misconfiguration (Tests\Feature\Owasp2025\A02SecurityMisconfiguration)[0m
+[32m ✔ [0mPublic page sends hardened security headers
+[32m ✔ [0mHsts is sent only when https is configured
+[32m ✔ [0mSession cookie is http only lax and secure under https
+[32m ✔ [0mSession cookie name is host prefixed when https
+[32m ✔ [0mDebug is disabled in production configuration
+[32m ✔ [0mSensitive files are not served by the application
+[32m ✔ [0mNginx config denies sources dotfiles and php outside front controller
+[32m ✔ [0mNginx forwarded headers overwrite client values
+[32m ✔ [0mUpload limits are consistent between nginx and php
+[32m ✔ [0mPhp ini hardening directives
+[32m ✔ [0mPhp fpm pool runs no user override and executes only php
+[32m ✔ [0mContainer runs as non root and does not expose versions
+[32m ✔ [0mCompose hardens containers and publishes only web ports
+[36m ↩ [0mNginx rejects dotfiles and oversized bodies end to end
+
+[4mA03Supply Chain (Tests\Feature\Owasp2025\A03SupplyChain)[0m
+[32m ✔ [0mComposer lock matches declared dependencies
+[32m ✔ [0mRuntime requirements contain no dev tooling
+[32m ✔ [0mComposer scripts expose audit and strict validation
+[32m ✔ [0mComposer validate strict passes
+[32m ✔ [0mComposer audit finds no known advisories
+[32m ✔ [0mProduction install excludes dev packages
+[32m ✔ [0mDockerfile base images use exact version tags
+[32m ✔ [0mDockerfile installs only production dependencies and runs audit
+[32m ✔ [0mDockerignore keeps secrets and vendor out of the image
+[32m ✔ [0mCompose images are pinned to explicit versions
+[32m ✔ [0mViews load no third party scripts or styles
+
+[4mA04Cryptographic Failures (Tests\Feature\Owasp2025\A04CryptographicFailures)[0m
+[32m ✔ [0mNew password hashes use argon2id with required cost
+[32m ✔ [0mPassword hash created by flask still verifies
+[32m ✔ [0mFlask field ciphertext decrypts in php
+[32m ✔ [0mField encryption uses random nonce and round trips
+[32m ✔ [0mTampered ciphertext fails closed
+[32m ✔ [0mWrong length data key is refused
+[32m ✔ [0mPhone hash matches flask hmac
+[32m ✔ [0mOtp is bound to purpose and user
+[32m ✔ [0mSecret comparisons use constant time hash equals
+[32m ✔ [0mNo weak hash or insecure random in application code
+[32m ✔ [0mOtp key is separate from app key
+[32m ✔ [0mDatabase connection requires encryption and certificate validation
+[32m ✔ [0mCompose enforces tls to sql server with mounted ca
+[32m ✔ [0mSql server key material is not mounted into app
+
+[4mA05Injection (Tests\Feature\Owasp2025\A05Injection)[0m
+[32m ✔ [0mSql injection payload in search returns nothing and breaks nothing
+[32m ✔ [0mLike wildcards in search are escaped
+[32m ✔ [0mReflected search query is escaped
+[32m ✔ [0mReview with html is stored but rendered escaped
+[32m ✔ [0mOrder recipient name with markup is rejected
+[32m ✔ [0mSort parameter cannot inject sql
+[32m ✔ [0mProduct id string cannot inject into cart
+
+[4mA06Insecure Design (Tests\Feature\Owasp2025\A06InsecureDesign)[0m
+[32m ✔ [0mClient supplied price is ignored at checkout
+[32m ✔ [0mQuantity outside limits is rejected or clamped
+[32m ✔ [0mTampered session quantity is capped at limit
+[32m ✔ [0mLimited stock cannot be oversold sequentially
+[32m ✔ [0mCart line limit is enforced in session
+[36m ↩ [0mConcurrent checkout for last unit is serialized
+[32m ✔ [0mPayment method outside allowlist is rejected
+
+[4mA07Authentication Failures (Tests\Feature\Owasp2025\A07AuthenticationFailures)[0m
+[32m ✔ [0mUnknown user and wrong password get identical response
+[32m ✔ [0mLocked account rejects even correct password
+[32m ✔ [0mTotp code cannot be brute forced across new sessions
+[32m ✔ [0mLogin failure is logged without raw identifier
+[32m ✔ [0mSession from before password change is revoked
+[32m ✔ [0mPasskey auth finish without begin is rejected
+
+[4mA08Integrity Failures (Tests\Feature\Owasp2025\A08IntegrityFailures)[0m
+[32m ✔ [0mVnpay ipn with bad signature is rejected and order untouched
+[32m ✔ [0mVnpay ipn with tampered amount is rejected
+[32m ✔ [0mVnpay ipn with valid signature marks paid once and replay is rejected
+[32m ✔ [0mPayment after cancel does not mark order paid
+[32m ✔ [0mMomo ipn with bad signature returns 400
+[32m ✔ [0mMomo ipn with valid signature marks paid
+
+[4mA09Logging Alerting (Tests\Feature\Owasp2025\A09LoggingAlerting)[0m
+[32m ✔ [0mFailed login is recorded without full identifier
+[32m ✔ [0mIdentifiers are masked before logging
+[32m ✔ [0mControl characters cannot forge log lines
+[32m ✔ [0mEvery required security event is emitted by application code
+[32m ✔ [0mCritical event sends alert email once per cooldown
+[32m ✔ [0mLogin flood raises alert after threshold
+[32m ✔ [0mSecurity logs are visible only to admins with 2fa
+[32m ✔ [0mSecurity channel is configured for file logging
+[32m ✔ [0mUser identifier not stored in security user agent or ip fields
+[32m ✔ [0mUser model is referenced for event attribution
+
+[4mA10Exceptional Conditions (Tests\Feature\Owasp2025\A10ExceptionalConditions)[0m
+[32m ✔ [0mUnhandled exception returns generic 500 without internals
+[32m ✔ [0mUnknown route returns 404 with generic page
+[32m ✔ [0mWrong method returns 405 not a server error
+[32m ✔ [0mCustomer on admin area is refused without leaking data
+[32m ✔ [0mRepeated login attempts are throttled with 429
+[32m ✔ [0mMalformed json to payment ipn is rejected without crash
+[32m ✔ [0mMalformed passkey payload returns client error
+[32m ✔ [0mOversized or invalid image is refused with domain exception
+[32m ✔ [0mMail delivery failure fails closed with domain error
+
+[30;42mOK, but some tests were skipped![0m
+[30;42mTests: 91[0m[30;42m, Assertions: 556[0m[30;42m, Skipped: 2[0m[30;42m.[0m
+{"tool":"phpunit","result":"passed","tests":91,"passed":89,"assertions":556,"duration_ms":18309,"skipped":2}

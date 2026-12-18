@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+use App\Services\SecurityLog;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
+
+/**
+ * Ghi sự kiện bảo mật cho lỗi CSRF (419) và truy cập bị từ chối (403).
+ * Chỉ ghi tên route: không ghi URL, tham số, token hay dữ liệu người dùng.
+ * Request đã được RequireRole/RequireAdmin2fa ghi rồi thì bỏ qua để không ghi trùng.
+ */
+final class SecurityExceptionLogger
+{
+    public static function record(Throwable $e, Request $request): void
+    {
+        if ($request->attributes->get('security_logged')) {
+            return;
+        }
+
+        $route = (string) $request->route()?->getName();
+
+        if ($e instanceof TokenMismatchException) {
+            SecurityLog::event('csrf_failed', "route={$route}");
+
+            return;
+        }
+
+        if ($e instanceof AuthorizationException
+            || ($e instanceof HttpExceptionInterface && $e->getStatusCode() === 403)) {
+            SecurityLog::event('access_denied', "route={$route}");
+        }
+    }
+}
