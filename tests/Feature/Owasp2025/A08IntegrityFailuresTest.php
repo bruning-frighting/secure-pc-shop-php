@@ -91,6 +91,90 @@ class A08IntegrityFailuresTest extends TestCase
         $this->assertSame('paid', $order->fresh()->payment_status);
     }
 
+    /** Đơn VNPay có 1 dòng hàng, tồn kho đã bị trừ khi đặt (10 -> 8). @return array{0:Order,1:PaymentTransaction,2:\App\Models\Product} */
+    private function vnpayOrderWithStock(): array
+    {
+        [$order, $txn] = $this->vnpayOrder();
+        $product = $this->makeProduct(['stock' => 8]);
+        $item = new \App\Models\OrderItem();
+        $item->forceFill([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit_price' => 500_000,
+            'quantity' => 2,
+        ])->save();
+
+        return [$order, $txn, $product];
+    }
+
+    public function test_failed_payment_cancels_order_and_restores_stock_once(): void
+    {
+        $this->useMockGateways();
+        [$order, $txn, $product] = $this->vnpayOrderWithStock();
+        $params = $this->signedVnpayParams($txn, 1_000_000, '24');
+
+        $this->assertSame('00', $this->callVnpayIpn($params)['RspCode']);
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertSame(10, $product->fresh()->stock);
+        $this->assertSame('failed', $txn->fresh()->status);
+
+        // Gửi lại cùng kết quả: đã xử lý, không hoàn kho lần nữa.
+        $this->assertSame('02', $this->callVnpayIpn($params)['RspCode']);
+        $this->assertSame(10, $product->fresh()->stock);
+    }
+
+    public function test_failed_payment_keeps_stock_while_another_attempt_is_pending(): void
+    {
+        $this->useMockGateways();
+        [$order, $txn, $product] = $this->vnpayOrderWithStock();
+        PaymentTransaction::query()->create([
+            'order_id' => $order->id, 'provider' => 'vnpay', 'txn_ref' => $order->order_code.'R2',
+            'amount' => 1_000_000, 'status' => 'created',
+        ]);
+
+        $this->callVnpayIpn($this->signedVnpayParams($txn, 1_000_000, '24'));
+
+        $fresh = $order->fresh();
+        $this->assertSame('awaiting_payment', $fresh->status);
+        $this->assertSame('failed', $fresh->payment_status);
+        $this->assertSame(8, $product->fresh()->stock);
+    }
+
+    public function test_late_failed_callback_of_old_attempt_does_not_override_paid_order(): void
+    {
+        $this->useMockGateways();
+        [$order, $txnA] = $this->vnpayOrder();
+        $txnB = PaymentTransaction::query()->create([
+            'order_id' => $order->id, 'provider' => 'vnpay', 'txn_ref' => $order->order_code.'R2',
+            'amount' => 1_000_000, 'status' => 'created',
+        ]);
+
+        $this->assertSame('00', $this->callVnpayIpn($this->signedVnpayParams($txnB, 1_000_000))['RspCode']);
+        $this->assertSame('00', $this->callVnpayIpn($this->signedVnpayParams($txnA, 1_000_000, '24'))['RspCode']);
+
+        $fresh = $order->fresh();
+        $this->assertSame('paid', $fresh->status);
+        $this->assertSame('paid', $fresh->payment_status);
+    }
+
+    public function test_second_successful_attempt_on_paid_order_is_flagged_not_reapplied(): void
+    {
+        $this->useMockGateways();
+        [$order, $txnA] = $this->vnpayOrder();
+        $txnB = PaymentTransaction::query()->create([
+            'order_id' => $order->id, 'provider' => 'vnpay', 'txn_ref' => $order->order_code.'R2',
+            'amount' => 1_000_000, 'status' => 'created',
+        ]);
+
+        $this->callVnpayIpn($this->signedVnpayParams($txnA, 1_000_000));
+        $paidAt = $order->fresh()->paid_at;
+        $this->callVnpayIpn($this->signedVnpayParams($txnB, 1_000_000));
+
+        $this->assertEquals($paidAt, $order->fresh()->paid_at);
+        $this->assertDatabaseHas('security_events', ['event' => 'payment_duplicate']);
+    }
+
     public function test_payment_after_cancel_does_not_mark_order_paid(): void
     {
         $this->useMockGateways();

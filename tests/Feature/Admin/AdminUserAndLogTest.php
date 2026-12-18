@@ -14,7 +14,7 @@ class AdminUserAndLogTest extends TestCase
 
     public function test_admin_cannot_lock_own_account(): void
     {
-        $admin = $this->makeUser(['role' => 'admin', 'mfa_email' => true]);
+        $admin = $this->makeUser(['role' => 'admin', 'totp_enabled' => true]);
         $this->signIn($admin);
 
         $this->post(route('admin.user_toggle', ['uid' => $admin->id]))->assertRedirect();
@@ -24,8 +24,8 @@ class AdminUserAndLogTest extends TestCase
 
     public function test_admin_cannot_lock_another_admin(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
-        $other = $this->makeUser(['role' => 'admin', 'mfa_email' => true]);
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
+        $other = $this->makeUser(['role' => 'admin', 'totp_enabled' => true]);
 
         $this->post(route('admin.user_toggle', ['uid' => $other->id]))->assertRedirect();
 
@@ -34,7 +34,7 @@ class AdminUserAndLogTest extends TestCase
 
     public function test_locking_customer_bumps_session_version_and_clears_lockout(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
         $customer = $this->makeUser(['failed_logins' => 5, 'session_version' => 3]);
 
         $this->post(route('admin.user_toggle', ['uid' => $customer->id]))->assertRedirect(route('admin.users'));
@@ -47,7 +47,7 @@ class AdminUserAndLogTest extends TestCase
 
     public function test_log_page_shows_security_events(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
 
         $event = new SecurityEvent();
         $event->forceFill([

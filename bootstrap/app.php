@@ -3,6 +3,7 @@
 use App\Http\Middleware\RequireRole;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SessionGuard;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Support\ErrorPage;
 use App\Support\SecurityExceptionLogger;
 use Illuminate\Auth\AuthenticationException;
@@ -40,11 +41,16 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.shop' => Authenticate::class,
             'customer' => RequireRole::class.':customer',
             'admin' => RequireRole::class.':admin',
+            // Bộ đếm giới hạn tốc độ riêng cho từng route (bản mặc định dùng chung một bộ đếm theo IP).
+            'throttle' => ThrottlePerRoute::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('auth.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Không đưa mật khẩu / mã xác thực vào session khi form lỗi validate (old input).
+        $exceptions->dontFlash(['password', 'password_confirmation', 'confirm', 'current_password', 'code']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

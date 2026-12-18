@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
  * @property-read bool $is_admin
  * @property-read list<string> $mfa_methods
  * @property-read bool $has_mfa
+ * @property-read bool $has_strong_mfa
  */
 
 class User extends Authenticatable
@@ -88,11 +89,21 @@ class User extends Authenticatable
         return Attribute::get(fn (): bool => $this->role === 'admin');
     }
 
+    /** Yếu tố xác thực không đi chung kênh với khôi phục mật khẩu. */
+    public const STRONG_MFA = ['passkey', 'totp'];
+
     /** @return list<string> */
     protected function mfaMethods(): Attribute
     {
         return Attribute::get(function (): array {
             $methods = [];
+            // Passkey là cách 2FA mạnh nhất (chống phishing) nên được đề xuất trước.
+            $hasPasskey = $this->relationLoaded('passkeys')
+                ? $this->passkeys->isNotEmpty()
+                : ($this->exists && $this->passkeys()->exists());
+            if ($hasPasskey) {
+                $methods[] = 'passkey';
+            }
             if ($this->totp_enabled) {
                 $methods[] = 'totp';
             }
@@ -103,6 +114,17 @@ class User extends Authenticatable
                 $methods[] = 'sms';
             }
 
+            // Quản trị viên đã có yếu tố MẠNH (passkey / ứng dụng xác thực) thì chỉ được dùng yếu tố mạnh: mã qua
+            // email/SMS đi cùng kênh với "quên mật khẩu", ai chiếm được hộp thư/SIM là qua được cả hai bước.
+            // Admin CHƯA có yếu tố mạnh vẫn phải qua mã email/SMS khi đăng nhập (không hạ xuống chỉ còn mật khẩu,
+            // để người chỉ biết mật khẩu không tự gắn ứng dụng xác thực của họ), rồi bị RequireAdmin2fa bắt bật yếu tố mạnh.
+            if ($this->role === 'admin') {
+                $strong = array_values(array_intersect($methods, self::STRONG_MFA));
+                if ($strong !== []) {
+                    $methods = $strong;
+                }
+            }
+
             return $methods;
         });
     }
@@ -110,6 +132,12 @@ class User extends Authenticatable
     protected function hasMfa(): Attribute
     {
         return Attribute::get(fn (): bool => $this->mfa_methods !== []);
+    }
+
+    /** Có passkey hoặc ứng dụng xác thực (điều kiện để quản trị viên vào khu quản trị). */
+    protected function hasStrongMfa(): Attribute
+    {
+        return Attribute::get(fn (): bool => array_intersect($this->mfa_methods, self::STRONG_MFA) !== []);
     }
 
     public function passkeys(): HasMany

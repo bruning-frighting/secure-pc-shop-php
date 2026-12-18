@@ -32,7 +32,7 @@
       <div class="price-box">
         <strong>{{ money($p->price) }}</strong>
         @if ($p->old_price && $p->old_price > $p->price)<del>{{ money($p->old_price) }}</del><span class="tag-sale inline">-{{ $p->discountPercent() }}%</span>@endif
-        <p>Giá đã bao gồm VAT@if ($p->price >= (int) config('payments.shipping.free_from')) · Miễn phí giao hàng@endif</p>
+        <p>Giá đã bao gồm VAT @if ($p->price >= (int) config('payments.shipping.free_from')) · Miễn phí giao hàng @endif</p>
       </div>
       <p class="pd-short">{{ $p->short_desc }}</p>
       <p class="stock {{ $p->stock > 0 ? 'in' : 'out' }}"><x-icon :name="$p->stock > 0 ? 'package-check' : 'ban'" /> {{ $p->stock > 5 ? 'Còn hàng' : ($p->stock > 0 ? 'Chỉ còn '.$p->stock.' sản phẩm' : 'Tạm hết hàng') }}</p>

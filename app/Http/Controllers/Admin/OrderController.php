@@ -12,6 +12,8 @@ use App\Models\PaymentTransaction;
 use App\Services\FieldCrypto;
 use App\Services\OrderService;
 use App\Services\SecurityLog;
+use DomainException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -106,12 +108,41 @@ final class OrderController extends Controller
             return back()->with('danger', 'Không thể xác nhận chuyển khoản cho đơn này.');
         }
 
-        $error = $this->applyChange($order, 'paid', 'paid', (int) $request->user()->id);
-        if ($error !== null) {
-            return back()->with('danger', $error);
+        $adminId = (int) $request->user()->id;
+
+        try {
+            // Ghi giao dịch chuyển khoản làm chứng cứ và đổi trạng thái trong CÙNG một transaction:
+            // đổi trạng thái thất bại thì giao dịch cũng bị hoàn tác (không cần quyền DELETE trên CSDL).
+            DB::transaction(function () use ($order, $adminId): void {
+                $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                if ($locked->payment_method !== 'bank' || $locked->payment_status === 'paid' || $locked->status === 'cancelled') {
+                    throw new DomainException('Không thể xác nhận chuyển khoản cho đơn này.');
+                }
+
+                PaymentTransaction::query()->create([
+                    'order_id' => $locked->id,
+                    'provider' => 'bank',
+                    // UNIQUE(provider, txn_ref): mỗi đơn chỉ xác nhận chuyển khoản được một lần.
+                    'txn_ref' => $locked->order_code,
+                    'amount' => (int) $locked->total,
+                    'status' => 'success',
+                    'gateway_txn_no' => 'admin:'.$adminId,
+                    'response_code' => '00',
+                    'created_at' => now(),
+                ]);
+
+                $error = $this->applyChange($locked, 'paid', 'paid', $adminId);
+                if ($error !== null) {
+                    throw new DomainException($error);
+                }
+            });
+        } catch (DomainException $e) {
+            return back()->with('danger', $e->getMessage());
+        } catch (UniqueConstraintViolationException) {
+            return back()->with('danger', 'Đơn này đã được xác nhận chuyển khoản.');
         }
 
-        SecurityLog::event('bank_transfer_confirmed', 'order='.$order->order_code, $request->user()->id);
+        SecurityLog::event('bank_transfer_confirmed', 'order='.$order->order_code, $adminId);
 
         return redirect()->route('admin.order_detail', $order->order_code)->with('success', 'Đã xác nhận đã nhận chuyển khoản.');
     }
@@ -156,11 +187,14 @@ final class OrderController extends Controller
             $needsTransaction = ($newPayment === 'paid' && $oldPayment !== 'paid')
                 || ($newPayment === 'refunded' && $oldPayment !== 'refunded')
                 || ($newStatus === 'paid' && $oldStatus !== 'paid');
+            // F15: chỉ được coi là đã trả khi có giao dịch THÀNH CÔNG, đúng cổng và đúng số tiền của đơn.
             if ($needsTransaction && ! PaymentTransaction::query()
                 ->where('order_id', $locked->id)
                 ->where('provider', $locked->payment_method)
+                ->where('status', 'success')
+                ->where('amount', (int) $locked->total)
                 ->exists()) {
-                return 'Chưa có giao dịch thanh toán khớp với đơn hàng.';
+                return 'Chưa có giao dịch thanh toán thành công khớp với đơn hàng.';
             }
 
             if ($newStatus === $oldStatus && $newPayment === $oldPayment) {

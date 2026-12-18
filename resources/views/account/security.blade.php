@@ -23,7 +23,7 @@
     <div class="sec-body"><b>Khóa bảo mật / passkey <span class="badge badge-info">An toàn nhất</span></b>
       <span>Đăng nhập bằng vân tay, khuôn mặt, mã PIN của máy (Windows Hello, Touch ID) hoặc khóa USB. Máy chủ chỉ lưu khóa công khai, chống được trang web lừa đảo.</span>
       @foreach ($passkeys as $k)
-        <div class="passkey"><x-icon name="key"/> <b>{{ $k->name }}</b> <span class="muted">thêm ngày {{ $k->created_at?->format('d/m/Y') }}@if ($k->last_used_at), dùng lần cuối {{ $k->last_used_at->format('d/m/Y') }}@endif</span>
+        <div class="passkey"><x-icon name="key"/> <b>{{ $k->name }}</b> <span class="muted">thêm ngày {{ $k->created_at?->format('d/m/Y') }} @if ($k->last_used_at), dùng lần cuối {{ $k->last_used_at->format('d/m/Y') }} @endif</span>
           <form method="post" action="{{ route('account.passkey.remove', ['cid' => $k->id]) }}" class="inline-confirm" data-confirm-password>
             @csrf
             <input type="password" name="password" class="input sm" placeholder="Mật khẩu để gỡ" required autocomplete="current-password">
@@ -34,6 +34,7 @@
     </div>
     <div class="sec-act">
       <input class="input sm" type="text" maxlength="60" placeholder="Tên khóa, vd: Laptop của tôi" data-passkey-name>
+      <input class="input sm" type="password" maxlength="128" placeholder="Mật khẩu để thêm" autocomplete="current-password" data-passkey-password>
       <button class="btn btn-primary" type="button" data-passkey-register data-begin="{{ route('passkey.register_begin') }}" data-finish="{{ route('passkey.register_finish') }}"><x-icon name="plus"/> Thêm khóa</button>
       <p class="error" data-passkey-error hidden></p>
     </div>

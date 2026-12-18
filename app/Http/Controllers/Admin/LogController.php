@@ -37,6 +37,9 @@ final class LogController extends Controller
         'product_toggled' => 'Ẩn/hiện sản phẩm', 'product_image_xoa' => 'Gỡ ảnh sản phẩm',
         'product_image_dai-dien' => 'Đổi ảnh đại diện', 'category_created' => 'Thêm danh mục',
         'category_updated' => 'Sửa danh mục', 'user_toggled' => 'Khóa/mở khóa khách hàng', 'review_created' => 'Đánh giá sản phẩm',
+        'field_tamper' => 'Dữ liệu mã hóa bị sửa', 'payment_duplicate' => 'Thanh toán trùng (cần hoàn tiền)',
+        'payment_after_cancel' => 'Thanh toán sau khi đơn đã hủy', 'password_reset_locked' => 'Khóa đặt lại mật khẩu (đoán mã)',
+        'password_reset_throttled' => 'Yêu cầu đặt lại mật khẩu quá nhanh',
     ];
 
     /** Sự kiện cần chú ý (được tô đậm trên trang nhật ký). */
@@ -44,6 +47,7 @@ final class LogController extends Controller
         'login_failed', 'account_locked', 'login_locked', '2fa_failed', 'passkey_auth_failed', 'csrf_failed',
         'access_denied', 'bot_register_blocked', 'payment_bad_signature', 'payment_amount_mismatch',
         'password_reset_bad_code', 'reauth_failed', 'order_lookup_failed', 'email_verify_failed',
+        'field_tamper', 'payment_duplicate', 'payment_after_cancel', 'password_reset_locked',
     ];
 
     public function index(Request $request): View

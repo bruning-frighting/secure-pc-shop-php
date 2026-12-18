@@ -31,7 +31,7 @@ class AdminProductTest extends TestCase
 
     public function test_toggle_ignores_referer_and_returns_to_product_list(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
         $product = Product::factory()->create(['category_id' => Category::factory()->create()->id]);
 
         $this->withHeader('Referer', 'https://evil.example/phish')
@@ -43,7 +43,7 @@ class AdminProductTest extends TestCase
 
     public function test_php_file_disguised_as_jpg_is_rejected(): void
     {
-        $admin = $this->makeUser(['role' => 'admin', 'mfa_email' => true]);
+        $admin = $this->makeUser(['role' => 'admin', 'totp_enabled' => true]);
         $this->signIn($admin);
         $product = Product::factory()->create(['category_id' => Category::factory()->create()->id]);
 
@@ -57,7 +57,7 @@ class AdminProductTest extends TestCase
 
     public function test_valid_png_is_reencoded_to_webp(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
         $product = Product::factory()->create(['category_id' => Category::factory()->create()->id]);
 
         $png = $this->upload('anh.png', $this->pngBytes(20, 20));
@@ -74,7 +74,7 @@ class AdminProductTest extends TestCase
 
     public function test_decompression_bomb_dimensions_are_rejected(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
         $product = Product::factory()->create(['category_id' => Category::factory()->create()->id]);
 
         // IHDR: width ở byte 16, height ở byte 20 (big-endian). 10000 x 10000 = 100 triệu pixel > giới hạn.
@@ -89,7 +89,7 @@ class AdminProductTest extends TestCase
 
     public function test_more_than_six_images_are_rejected(): void
     {
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
         $product = Product::factory()->create(['category_id' => Category::factory()->create()->id]);
 
         $files = [];

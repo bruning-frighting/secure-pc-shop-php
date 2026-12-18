@@ -68,7 +68,7 @@ final class RegisterRequest extends FormRequest
     protected function failedValidation(Validator $validator): void
     {
         if (filled($this->input('website'))) {
-            SecurityLog::event('bot_register_blocked', (string) $this->input('email', ''), null);
+            SecurityLog::event('bot_register_blocked', SecurityLog::mask((string) $this->input('email', '')), null);
             throw new ValidationException($validator, $this->redirectToLogin());
         }
 

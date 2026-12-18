@@ -37,13 +37,13 @@ final class ProfileController extends Controller
             if (! Passwords::verify((string) $request->input('current_password'), $user->password_hash)) {
                 SecurityLog::event('reauth_failed', null, $user->id);
 
-                return back()->withInput()->with('danger', 'Mật khẩu xác nhận không đúng.');
+                return back()->withInput($request->except(['current_password']))->with('danger', 'Mật khẩu xác nhận không đúng.');
             }
 
             $phoneHash = FieldCrypto::phoneHash($phone);
             $taken = User::query()->where('phone_hash', $phoneHash)->whereKeyNot($user->id)->exists();
             if ($taken) {
-                return back()->withInput()->with('danger', 'Số điện thoại này đã được dùng cho tài khoản khác.');
+                return back()->withInput($request->except(['current_password']))->with('danger', 'Số điện thoại này đã được dùng cho tài khoản khác.');
             }
         }
 
@@ -69,6 +69,10 @@ final class ProfileController extends Controller
         }
 
         $user->forceFill($attrs)->save();
+        if ($phoneChanged) {
+            // Mã đã gửi tới số cũ không còn giá trị cho số mới.
+            $request->session()->forget(['verify_phone_otp', 'enable_mfa_otp']);
+        }
         SecurityLog::event('profile_updated', null, $user->id);
 
         return redirect()->route('account.profile')->with('success', 'Đã lưu thông tin cá nhân.');
@@ -113,7 +117,8 @@ final class ProfileController extends Controller
         }
 
         $otpId = (int) $request->session()->get('verify_phone_otp', 0);
-        if ($otpId > 0 && Otp::verify($otpId, (string) $request->input('code'), 'verify_phone', $user->id)) {
+        $phone = (string) FieldCrypto::decrypt($user->phone_enc);
+        if ($otpId > 0 && Otp::verify($otpId, (string) $request->input('code'), 'verify_phone', $user->id, null, $phone)) {
             $user->forceFill(['phone_verified' => true])->save();
             $request->session()->forget('verify_phone_otp');
             SecurityLog::event('phone_verified', null, $user->id);

@@ -20,7 +20,7 @@ class AdminAccessTest extends TestCase
         Product::factory()->create(['category_id' => $category->id]);
         Order::factory()->create();
 
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
 
         foreach ([
             'admin.dashboard', 'admin.products', 'admin.product_new', 'admin.categories',
@@ -35,7 +35,7 @@ class AdminAccessTest extends TestCase
         $category = Category::factory()->create();
         $product = Product::factory()->create(['category_id' => $category->id]);
 
-        $this->signIn($this->makeUser(['role' => 'admin', 'mfa_email' => true]));
+        $this->signIn($this->makeUser(['role' => 'admin', 'totp_enabled' => true]));
 
         $this->get(route('admin.product_edit', ['pid' => $product->id]))->assertOk();
         $this->get(route('admin.category_edit', ['cid' => $category->id]))->assertOk();

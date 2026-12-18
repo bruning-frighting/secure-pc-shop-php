@@ -51,6 +51,40 @@ class A02SecurityMisconfigurationTest extends TestCase
         $this->assertFalse($response->headers->has('X-Powered-By'));
     }
 
+    /**
+     * Hồi quy lỗi 1 (báo cáo III.6.2): form-action thiếu 'self' làm trình duyệt chặn mọi form POST cùng origin
+     * (đăng nhập, thêm vào giỏ...). Kiểm cả header lẫn action thực tế của các form trên trang.
+     */
+    public function test_csp_form_action_allows_same_origin_forms(): void
+    {
+        $response = $this->get(route('auth.login'));
+        $response->assertOk();
+
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertMatchesRegularExpression('/(^|;\s*)form-action\s+\'self\'(\s|;|$)/', $csp);
+
+        preg_match('/form-action ([^;]+)/', $csp, $m);
+        $allowed = preg_split('/\s+/', trim($m[1] ?? ''));
+        $this->assertNotContains('*', $allowed, 'form-action không được mở cho mọi origin');
+        foreach ($allowed as $source) {
+            $this->assertTrue(
+                $source === "'self'" || str_starts_with($source, 'https://'),
+                "Nguồn form-action không an toàn: {$source}"
+            );
+        }
+
+        preg_match_all('/<form[^>]*\baction="([^"]*)"/i', (string) $response->getContent(), $forms);
+        $this->assertNotEmpty($forms[1], 'Trang đăng nhập phải có form');
+        $origin = rtrim((string) config('app.url'), '/');
+        foreach ($forms[1] as $action) {
+            $action = html_entity_decode($action);
+            $this->assertTrue(
+                $action === '' || str_starts_with($action, '/') || str_starts_with($action, $origin.'/'),
+                "Form gửi ra ngoài origin: {$action}"
+            );
+        }
+    }
+
     public function test_hsts_is_sent_only_when_https_is_configured(): void
     {
         config(['security.https' => false]);
@@ -173,12 +207,14 @@ class A02SecurityMisconfigurationTest extends TestCase
     {
         $compose = $this->read('docker-compose.yml');
 
-        foreach (['app', 'nginx', 'db', 'setup'] as $name) {
+        foreach (['app', 'nginx', 'db', 'setup', 'scheduler'] as $name) {
             $block = $this->serviceBlock($compose, $name);
             $this->assertStringContainsString('cap_drop: [ALL]', $block, "$name phải cap_drop ALL");
             $this->assertStringContainsString('no-new-privileges:true', $block, "$name phải có no-new-privileges");
         }
-        foreach (['app', 'nginx'] as $name) {
+        $this->assertStringNotContainsString('ports:', $this->serviceBlock($compose, 'scheduler'));
+        $this->assertStringNotContainsString('frontend', $this->serviceBlock($compose, 'scheduler'), 'scheduler chỉ cần mạng backend');
+        foreach (['app', 'nginx', 'scheduler'] as $name) {
             $this->assertStringContainsString('read_only: true', $this->serviceBlock($compose, $name), "$name phải read_only");
         }
         $this->assertStringNotContainsString('ports:', $this->serviceBlock($compose, 'app'));

@@ -2,17 +2,20 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Exceptions\DeliveryError;
 use App\Http\Controllers\Auth\Concerns\LoginFlow;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CodeRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Models\User;
 use App\Services\FieldCrypto;
+use App\Services\Notify;
 use App\Services\Otp;
 use App\Services\Passwords;
 use App\Services\SecurityLog;
 use App\Support\Address;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 final class RegisterController extends Controller
 {
@@ -39,18 +42,20 @@ final class RegisterController extends Controller
         $phone = Address::normalizePhone((string) $request->input('phone'));
         $phoneHash = FieldCrypto::phoneHash($phone);
 
-        $duplicate = User::query()
+        $existing = User::query()
             ->where('email', $email)
             ->orWhere('phone_hash', $phoneHash)
-            ->exists();
+            ->first();
 
-        if ($duplicate) {
+        if ($existing !== null) {
+            // A07 chống dò tài khoản: trả lời GIỐNG HỆT đăng ký mới (sang bước nhập mã), không nói email/SĐT đã tồn tại.
+            // Chủ tài khoản thật nhận email thông báo thay cho mã xác minh.
             Passwords::dummyVerify();
+            $this->startDecoyVerification($request, $email);
+            $this->notifyExistingOwner($existing);
+            SecurityLog::event('register_duplicate', SecurityLog::mask($email), $existing->id);
 
-            return back()->withInput($request->except(['password', 'confirm']))->with(
-                'warning',
-                'Email hoặc số điện thoại đã được dùng cho một tài khoản khác. Vui lòng đăng nhập hoặc dùng chức năng Quên mật khẩu.'
-            );
+            return redirect()->route('auth.verify_email');
         }
 
         $user = new User();
@@ -72,9 +77,43 @@ final class RegisterController extends Controller
             'password_changed_at' => now(),
         ])->save();
 
+        SecurityLog::event('register', SecurityLog::mask($email), $user->id);
         $this->startEmailVerification($request, $user);
 
         return redirect()->route('auth.verify_email');
+    }
+
+    /** Trạng thái chờ xác minh "giả": giống hệt trạng thái thật nhưng không gắn với tài khoản nào. */
+    private function startDecoyVerification(Request $request, string $email): void
+    {
+        $this->freshSession($request);
+        $request->session()->put([
+            'verify_uid' => 0,
+            'verify_at' => time(),
+            'verify_decoy_email' => $email,
+            'verify_decoy_sent_at' => time(),
+            'pending_next' => '',
+        ]);
+    }
+
+    /** Báo cho chủ tài khoản có người vừa đăng ký bằng email/SĐT của họ. Lỗi gửi thư không được làm lộ gì ra ngoài. */
+    private function notifyExistingOwner(User $owner): void
+    {
+        // Tối đa 1 thư/giờ cho mỗi tài khoản, để không dùng được chức năng này làm ngập hộp thư người khác.
+        if (! Cache::add('register-dup-notice:'.$owner->id, 1, 3600)) {
+            return;
+        }
+        try {
+            Notify::sendEmail(
+                $owner->email,
+                'Có người vừa đăng ký bằng thông tin của bạn',
+                'Ai đó vừa dùng email hoặc số điện thoại của bạn để đăng ký tài khoản mới tại '.config('app.name').'. '
+                .'Tài khoản của bạn vẫn an toàn và không có gì thay đổi. Nếu đó là bạn, hãy đăng nhập hoặc dùng chức năng '
+                .'Quên mật khẩu. Nếu không phải bạn, bạn có thể bỏ qua email này.'
+            );
+        } catch (DeliveryError) {
+            // Đã ghi ở kênh security trong Notify; người đăng ký không được biết khác biệt.
+        }
     }
 
     public function verifyForm(Request $request)
@@ -83,7 +122,9 @@ final class RegisterController extends Controller
             return redirect()->route('auth.login')->with('warning', 'Phiên xác minh đã hết hạn, vui lòng đăng nhập lại.');
         }
 
-        return view('auth.verify_email', ['email' => $this->verifyUser($request)?->email]);
+        return view('auth.verify_email', [
+            'email' => $this->verifyUser($request)?->email ?? (string) $request->session()->get('verify_decoy_email', ''),
+        ]);
     }
 
     public function verify(CodeRequest $request)
@@ -112,9 +153,20 @@ final class RegisterController extends Controller
 
     public function resend(Request $request)
     {
-        $user = $this->verifyUser($request);
-        if (! $user || $this->verifyExpired($request)) {
+        if ($this->verifyExpired($request)) {
             return redirect()->route('auth.login')->with('warning', 'Phiên xác minh đã hết hạn, vui lòng đăng nhập lại.');
+        }
+        $user = $this->verifyUser($request);
+        if (! $user) {
+            // Phiên "giả" của đăng ký trùng: phản hồi như gửi lại thật (kể cả cảnh báo "đợi" khi bấm quá nhanh), không gửi gì.
+            $sentAt = (int) $request->session()->get('verify_decoy_sent_at', 0);
+            if (time() - $sentAt < (int) config('security.otp_resend_seconds')) {
+                $request->session()->flash('warning', Otp::RESEND_WAIT_MESSAGE);
+            } else {
+                $request->session()->put('verify_decoy_sent_at', time());
+            }
+
+            return redirect()->route('auth.verify_email')->with('info', 'Đã gửi mã mới tới email của bạn.');
         }
 
         $this->startEmailVerification($request, $user, (string) $request->session()->get('pending_next', ''));

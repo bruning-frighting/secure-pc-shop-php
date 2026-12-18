@@ -135,4 +135,38 @@ final class DbCommandsTest extends TestCase
 
         return $out;
     }
+
+    #[Test]
+    public function backup_is_encrypted_with_server_certificate_when_edition_supports_it(): void
+    {
+        $sql = \App\Console\Commands\DbBackup::backupSql('SecurePC', '/backups/a.bak', encrypt: true, compress: true);
+
+        $this->assertStringContainsString('CHECKSUM', $sql);
+        $this->assertStringContainsString('ENCRYPTION (ALGORITHM = AES_256, SERVER CERTIFICATE = [SecureShopBackupCert])', $sql);
+        $this->assertStringContainsString('SecureShopBackupCert', (string) file_get_contents(base_path('database/02_security.sql')));
+    }
+
+    #[Test]
+    public function express_backup_has_no_compression_or_encryption_clause(): void
+    {
+        $sql = \App\Console\Commands\DbBackup::backupSql('SecurePC', '/backups/a.bak', encrypt: false, compress: false);
+
+        $this->assertStringNotContainsString('COMPRESSION', $sql);
+        $this->assertStringNotContainsString('ENCRYPTION', $sql);
+        $this->assertStringContainsString('CHECKSUM', $sql);
+    }
+
+    #[Test]
+    public function laravel_tables_script_uses_configured_database_and_grants_app_role(): void
+    {
+        $sql = (string) file_get_contents(base_path('database/06_laravel.sql'));
+
+        $this->assertDoesNotMatchRegularExpression('/^\s*USE\s+SecurePC\s*;/mi', $sql, 'Không ghi cứng tên CSDL');
+        $this->assertStringContainsString('USE [{{DB}}];', $sql);
+        $rendered = SqlScriptRunner::render($sql, 'ShopProd', []);
+        $this->assertStringContainsString('USE [ShopProd];', $rendered);
+        foreach (['sessions', 'cache', 'cache_locks'] as $table) {
+            $this->assertMatchesRegularExpression('/GRANT SELECT, INSERT, UPDATE, DELETE ON dbo\.'.$table.' TO role_web_app;/', $sql);
+        }
+    }
 }

@@ -43,6 +43,10 @@ def csrf_token(html: str) -> str | None:
 
 
 def main() -> int:
+    # Console Windows mặc định cp1252 không in được tiếng Việt.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="https://localhost")
     parser.add_argument("--insecure", action="store_true", help="bỏ kiểm tra chứng chỉ (CA nội bộ local)")
@@ -70,6 +74,12 @@ def main() -> int:
     record("A01", "Khách không vào được /quan-tri/", r.status_code in (302, 401, 403))
     r = s.get(f"{base}/don-hang/PC0000000000", timeout=10)
     record("A01", "Đơn hàng không tồn tại/không thuộc khách trả 404", r.status_code == 404)
+    # CSRF (CWE-352, thuộc A01:2025): form POST không có token / token giả từ trang khác bị 419.
+    r = s.post(f"{base}/dang-nhap", data={"identifier": "a@example.com", "password": "x"}, timeout=10)
+    record("A01", "CSRF: POST thiếu _token bị 419", r.status_code == 419)
+    r = s.post(f"{base}/dang-nhap", data={"identifier": "a@example.com", "password": "x", "_token": "token-gia-mao"},
+               headers={"Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"}, timeout=10)
+    record("A01", "CSRF: POST từ trang khác với token giả bị 419", r.status_code == 419)
 
     # A05: SQL injection và XSS phản chiếu
     r = s.get(f"{base}/tim-kiem", params={"q": "' OR 1=1 --"}, timeout=10)

@@ -110,6 +110,14 @@ final class SecurityController extends Controller
             return redirect()->route('account.security');
         }
 
+        // Xác nhận lại mật khẩu: phiên bị chiếm không được tự gắn ứng dụng xác thực của kẻ tấn công rồi khóa chủ tài khoản.
+        $request->validate(['password' => ['required', 'string', 'max:128']], ['password.required' => 'Vui lòng nhập mật khẩu.']);
+        if (! Passwords::verify((string) $request->input('password'), $user->password_hash)) {
+            SecurityLog::event('reauth_failed', null, $user->id);
+
+            return back()->with('danger', 'Mật khẩu xác nhận không đúng.');
+        }
+
         $secret = (string) $request->session()->get('totp_setup_secret', '');
         if ($secret === '') {
             return redirect()->route('account.totp_setup');
@@ -196,8 +204,10 @@ final class SecurityController extends Controller
         $request->validate(['code' => ['required', 'digits:6']], ['code.digits' => 'Mã xác thực gồm 6 chữ số.']);
 
         $pending = $request->session()->get('enable_mfa_otp');
-        $valid = is_array($pending) && ($pending['channel'] ?? null) === $channel
-            && Otp::verify((int) $pending['id'], (string) $request->input('code'), 'enable_mfa', $user->id);
+        $target = $this->channelTarget($user, $channel);
+        // Mã phải được gửi tới ĐÚNG email/SĐT hiện tại: đổi SĐT sau khi nhận mã thì mã cũ không bật được số mới.
+        $valid = is_array($pending) && ($pending['channel'] ?? null) === $channel && $target !== null
+            && Otp::verify((int) $pending['id'], (string) $request->input('code'), 'enable_mfa', $user->id, null, $target);
 
         if (! $valid) {
             return back()->with('danger', 'Mã không đúng hoặc đã hết hạn.');
@@ -237,11 +247,17 @@ final class SecurityController extends Controller
         return redirect()->route('account.security')->with('warning', $message);
     }
 
-    public function passkeyRemove(Request $request, int $cid)
+    public function passkeyRemove(PasswordConfirmRequest $request, int $cid)
     {
         $user = $request->user();
         $credential = $user->passkeys()->whereKey($cid)->first();
         abort_if($credential === null, 404);
+
+        if (! Passwords::verify((string) $request->input('password'), $user->password_hash)) {
+            SecurityLog::event('reauth_failed', null, $user->id);
+
+            return back()->with('danger', 'Mật khẩu xác nhận không đúng.');
+        }
 
         $credential->forceFill(['is_active' => false])->save();
         SecurityLog::event('passkey_removed', null, $user->id);

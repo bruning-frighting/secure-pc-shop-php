@@ -17,7 +17,8 @@ final class CheckoutService
 {
     public const MAX_QTY = 10;
 
-    private const ONLINE_METHODS = ['bank', 'vnpay', 'momo'];
+    /** Phương thức trả trước: đơn chờ thanh toán (awaiting_payment) trước khi xử lý. Khác GATEWAY_METHODS của CheckoutController. */
+    private const PREPAID_METHODS = ['bank', 'vnpay', 'momo'];
 
     /**
      * @param  array<int,int>  $cart  [productId => qty]
@@ -66,7 +67,7 @@ final class CheckoutService
 
             $fee = $subtotal >= (int) config('payments.shipping.free_from') ? 0 : (int) config('payments.shipping.fee');
             $method = $data['payment_method'];
-            $status = in_array($method, self::ONLINE_METHODS, true) ? 'awaiting_payment' : 'pending';
+            $status = in_array($method, self::PREPAID_METHODS, true) ? 'awaiting_payment' : 'pending';
 
             $order = Order::query()->create([
                 'order_code' => self::newOrderCode(),

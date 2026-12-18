@@ -31,7 +31,7 @@ Route::prefix('/gio-hang')->name('cart.')->group(function (): void {
 
 // ---------------------------------------------------------------- Đặt hàng & thanh toán
 Route::get('/thanh-toan', [CheckoutController::class, 'show'])->name('checkout.checkout');
-Route::post('/thanh-toan', [CheckoutController::class, 'place'])->middleware('throttle:10,1');
+Route::post('/thanh-toan', [CheckoutController::class, 'place'])->middleware('throttle:checkout');
 Route::get('/don-hang/{code}/hoan-tat', [CheckoutController::class, 'done'])->name('checkout.done');
 Route::get('/don-hang/{code}/thanh-toan', [CheckoutController::class, 'pay'])
     ->middleware('throttle:20,1')

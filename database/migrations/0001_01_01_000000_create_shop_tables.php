@@ -158,6 +158,7 @@ return new class extends Migration
             $t->dateTime('created_at')->useCurrent();
             $t->dateTime('updated_at')->nullable();
             $t->unique(['provider', 'txn_ref'], 'uq_provider_txn');
+            $t->index(['order_id', 'status'], 'idx_txn_order');
         });
 
         Schema::create('security_events', function (Blueprint $t) {

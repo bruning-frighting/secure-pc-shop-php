@@ -19,6 +19,7 @@
   <form method="post" action="{{ route('account.totp_setup.store') }}" novalidate class="narrow">
     @csrf
     @include('auth._field', ['name' => 'code', 'label' => 'Mã xác thực', 'placeholder' => '______', 'autocomplete' => 'one-time-code', 'inputmode' => 'numeric'])
+    @include('auth._field', ['name' => 'password', 'label' => 'Mật khẩu hiện tại', 'type' => 'password', 'autocomplete' => 'current-password'])
     <button class="btn btn-primary btn-block" type="submit">Kích hoạt</button>
   </form>
 </div>

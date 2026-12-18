@@ -27,7 +27,8 @@
         <dt>Số tiền</dt><dd><b class="price">{{ money($order->total) }}</b></dd>
         <dt>Nội dung</dt><dd><b>{{ $bank['content'] }}</b></dd>
       </dl>
-      <p class="note"><x-icon name="info" /> Đơn hàng được xác nhận sau khi cửa hàng nhận được tiền, thường trong vòng 15 phút trong giờ làm việc.</p>
+      <p class="note"><x-icon name="info" /> Đơn hàng được xác nhận sau khi cửa hàng nhận được tiền, thường trong vòng 15 phút trong giờ làm việc.
+        Vui lòng chuyển khoản trước <b>{{ $order->created_at?->copy()->addHours((int) config('payments.bank_unpaid_ttl_hours'))->timezone('Asia/Ho_Chi_Minh')->format('H:i d/m/Y') }}</b>; quá hạn đơn sẽ tự hủy để trả hàng về kho.</p>
     </div>
   </section>
   @endif
