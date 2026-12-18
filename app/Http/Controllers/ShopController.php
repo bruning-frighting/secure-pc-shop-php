@@ -120,12 +120,14 @@ class ShopController extends Controller
         $product = Product::query()->where('slug', $slug)->where('is_active', true)->firstOrFail();
         $user = $request->user();
 
-        // Chỉ người đã mua sản phẩm (đơn không bị hủy) mới được đánh giá (chống đánh giá ảo).
+        // Chỉ người đã THỰC SỰ mua (đơn đã thanh toán hoặc đã giao xong) mới được đánh giá (chống đánh giá ảo):
+        // đặt đơn rồi hủy / bỏ không trả tiền thì không được đánh giá.
         $bought = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->where('orders.user_id', $user->id)
             ->where('order_items.product_id', $product->id)
             ->where('orders.status', '!=', 'cancelled')
+            ->where(fn ($q) => $q->where('orders.payment_status', 'paid')->orWhere('orders.status', 'completed'))
             ->exists();
         if (! $bought) {
             return redirect()->route('shop.product', $slug)

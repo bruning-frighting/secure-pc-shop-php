@@ -41,6 +41,10 @@
         <env name="OTP_HMAC_KEY" value="test-otp-hmac-key-0123456789abcdef0123"/>
         <env name="ADMIN_REQUIRE_2FA" value="true"/>
         <env name="PHONE_OTP_CHANNEL" value="sms"/>
+        <env name="BANK_BIN" value="970422"/>
+        <env name="BANK_NAME" value="MB Bank"/>
+        <env name="BANK_ACCOUNT_NO" value="0000123456789"/>
+        <env name="BANK_ACCOUNT_NAME" value="CONG TY SECUREPC"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

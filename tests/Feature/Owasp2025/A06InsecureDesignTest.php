@@ -100,4 +100,149 @@ class A06InsecureDesignTest extends TestCase
 
         $this->assertSame(0, Order::query()->count());
     }
+
+    /** Chống "giữ hàng": đơn trả trước bỏ dở quá hạn bị hủy và trả lại tồn kho; đơn còn hạn / COD / đã trả giữ nguyên. */
+    public function test_abandoned_prepaid_orders_expire_and_release_stock(): void
+    {
+        $product = $this->makeProduct(['stock' => 0]);
+        $make = function (array $attrs) use ($product): Order {
+            $order = \Database\Factories\OrderFactory::new()->create($attrs + ['payment_status' => 'unpaid', 'total' => 1_000_000]);
+            $item = new \App\Models\OrderItem();
+            $item->forceFill([
+                'order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name,
+                'unit_price' => 1_000_000, 'quantity' => 1,
+            ])->save();
+
+            return $order;
+        };
+
+        $old = now()->subMinutes(31);
+        $staleVnpay = $make(['status' => 'awaiting_payment', 'payment_method' => 'vnpay', 'created_at' => $old]);
+        $freshMomo = $make(['status' => 'awaiting_payment', 'payment_method' => 'momo', 'created_at' => now()->subMinutes(5)]);
+        $recentBank = $make(['status' => 'awaiting_payment', 'payment_method' => 'bank', 'created_at' => $old]);
+        $staleBank = $make(['status' => 'awaiting_payment', 'payment_method' => 'bank', 'created_at' => now()->subHours(25)]);
+        $cod = $make(['status' => 'pending', 'payment_method' => 'cod', 'created_at' => now()->subDays(3)]);
+        $paid = $make(['status' => 'paid', 'payment_method' => 'vnpay', 'payment_status' => 'paid', 'created_at' => $old]);
+
+        $this->artisan('orders:expire-unpaid')->assertSuccessful();
+
+        $this->assertSame('cancelled', $staleVnpay->fresh()->status);
+        $this->assertSame('cancelled', $staleBank->fresh()->status);
+        $this->assertSame('awaiting_payment', $freshMomo->fresh()->status);
+        $this->assertSame('awaiting_payment', $recentBank->fresh()->status);
+        $this->assertSame('pending', $cod->fresh()->status);
+        $this->assertSame('paid', $paid->fresh()->status);
+        $this->assertSame(2, $product->fresh()->stock);
+
+        // Chạy lại không hoàn kho lần hai.
+        $this->artisan('orders:expire-unpaid')->assertSuccessful();
+        $this->assertSame(2, $product->fresh()->stock);
+    }
+
+    /** Thiếu cấu hình tài khoản ngân hàng thật thì không nhận đơn chuyển khoản (không có tài khoản mặc định). */
+    public function test_bank_transfer_is_refused_when_no_shop_account_is_configured(): void
+    {
+        $this->useArrayMailer();
+        config(['payments.bank.account_no' => '']);
+        $product = $this->makeProduct(['stock' => 5]);
+
+        $this->withSession(['cart' => [$product->id => 1]])
+            ->post('/thanh-toan', $this->checkoutPayload(['payment_method' => 'bank']))
+            ->assertSessionHasErrors('payment_method');
+
+        $this->assertSame(0, Order::query()->count());
+        $this->assertSame(5, $product->fresh()->stock);
+    }
+
+    /** Đánh giá "người đã mua": đơn chưa trả tiền / đã hủy không đủ điều kiện. */
+    public function test_unpaid_or_cancelled_order_does_not_allow_review(): void
+    {
+        $this->useArrayMailer();
+        $customer = $this->makeUser();
+        $product = $this->makeProduct(['stock' => 5]);
+        $this->signIn($customer);
+        $this->withSession(['cart' => [$product->id => 1]])->post('/thanh-toan', $this->checkoutPayload());
+        $order = Order::query()->latest('id')->firstOrFail();
+
+        $review = fn () => $this->post(route('shop.review', ['slug' => $product->slug]), ['rating' => 5, 'content' => 'Sản phẩm tuyệt vời']);
+
+        $review();
+        $order->forceFill(['status' => 'cancelled'])->save();
+        $review();
+        $this->assertDatabaseCount('reviews', 0);
+
+        $order->forceFill(['status' => 'completed'])->save();
+        $review();
+        $this->assertDatabaseCount('reviews', 1);
+    }
+
+    private function vnpayOrderAgedMinutes(int $minutes, \App\Models\Product $product): Order
+    {
+        $order = \Database\Factories\OrderFactory::new()->create([
+            'status' => 'awaiting_payment', 'payment_method' => 'vnpay', 'payment_status' => 'unpaid',
+            'total' => 1_000_000, 'created_at' => now()->subMinutes($minutes),
+        ]);
+        (new \App\Models\OrderItem())->forceFill(['order_id' => $order->id, 'product_id' => $product->id,
+            'product_name' => $product->name, 'unit_price' => 1_000_000, 'quantity' => 1])->save();
+
+        return $order;
+    }
+
+    /** Khách mở trang thanh toán ở phút 29: lệnh hủy quá hạn không được hủy đơn khi link VNPay còn hạn. */
+    public function test_expiry_does_not_cancel_an_order_whose_payment_is_in_progress(): void
+    {
+        $product = $this->makeProduct(['stock' => 0]);
+        $order = $this->vnpayOrderAgedMinutes(29, $product);
+        \App\Models\PaymentTransaction::query()->create(['order_id' => $order->id, 'provider' => 'vnpay', 'txn_ref' => 'T1',
+            'amount' => 1_000_000, 'status' => 'created', 'created_at' => now()]);
+
+        $this->travel(3)->minutes();
+        $this->assertSame(0, \App\Services\OrderService::expireUnpaid());
+
+        [$rsp] = \App\Services\OrderService::applyPaymentResult('vnpay', 'T1', 1_000_000, true, 'GW1', '00');
+        $this->assertSame('00', $rsp);
+        $this->assertSame('paid', $order->fresh()->status);
+        $this->assertSame(0, $product->fresh()->stock);
+
+        // Lần thanh toán bỏ dở quá hạn link + thời gian chờ IPN thì đơn vẫn bị hủy như thường.
+        $abandoned = $this->vnpayOrderAgedMinutes(29, $product);
+        \App\Models\PaymentTransaction::query()->create(['order_id' => $abandoned->id, 'provider' => 'vnpay', 'txn_ref' => 'T2',
+            'amount' => 1_000_000, 'status' => 'created', 'created_at' => now()]);
+        $this->travel(31)->minutes();
+        $this->assertSame(1, \App\Services\OrderService::expireUnpaid());
+        $this->assertSame('cancelled', $abandoned->fresh()->status);
+    }
+
+    /** Đơn quá hạn thanh toán: không mở thêm lần thanh toán mới (không kéo dài việc giữ hàng). */
+    public function test_no_new_payment_attempt_after_payment_window(): void
+    {
+        $this->useMockGateways();
+        $customer = $this->makeUser();
+        $product = $this->makeProduct(['stock' => 3]);
+        $order = $this->vnpayOrderAgedMinutes(31, $product);
+        $order->forceFill(['user_id' => $customer->id])->save();
+
+        $this->signIn($customer)->get(route('checkout.pay', ['code' => $order->order_code]))
+            ->assertRedirect(route('checkout.done', ['code' => $order->order_code]))
+            ->assertSessionHas('warning');
+        $this->assertDatabaseCount('payment_transactions', 0);
+    }
+
+    /** Tiền đến sau khi đơn đã hủy: báo động cho admin hoàn tiền, ghi rõ đã trừ tiền. */
+    public function test_successful_payment_on_cancelled_order_raises_refund_alert(): void
+    {
+        $product = $this->makeProduct(['stock' => 0]);
+        $order = $this->vnpayOrderAgedMinutes(5, $product);
+        \App\Models\PaymentTransaction::query()->create(['order_id' => $order->id, 'provider' => 'vnpay', 'txn_ref' => 'T3',
+            'amount' => 1_000_000, 'status' => 'created', 'created_at' => now()]);
+        $order->forceFill(['status' => 'cancelled'])->save();
+
+        \App\Services\OrderService::applyPaymentResult('vnpay', 'T3', 1_000_000, true, 'GW3', '00');
+
+        $event = \Illuminate\Support\Facades\DB::table('security_events')->where('event', 'payment_after_cancel')->first();
+        $this->assertNotNull($event);
+        $this->assertStringContainsString('can hoan tien', (string) $event->detail);
+        $alerts = (new \ReflectionClassConstant(\App\Services\SecurityLog::class, 'ALERT_EVENTS'))->getValue();
+        $this->assertContains('payment_after_cancel', $alerts);
+    }
 }

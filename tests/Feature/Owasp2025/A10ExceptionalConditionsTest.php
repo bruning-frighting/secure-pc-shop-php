@@ -61,6 +61,29 @@ class A10ExceptionalConditionsTest extends TestCase
             ->assertStatus(429);
     }
 
+    /**
+     * Mỗi route có bộ đếm riêng: dùng hết lượt tìm kiếm không làm khóa đăng nhập, và lượt đăng nhập sai
+     * không "mượn" thời hạn 1 phút của tìm kiếm cho route quên mật khẩu (giới hạn theo giờ).
+     */
+    public function test_rate_limit_counters_are_separate_per_route(): void
+    {
+        for ($i = 0; $i < 15; $i++) {
+            $this->get(route('shop.search', ['q' => 'ram']))->assertOk();
+        }
+
+        $this->post(route('auth.login.store'), ['identifier' => 'x@example.com', 'password' => 'sai'])
+            ->assertStatus(302);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('auth.forgot.store'), ['identifier' => "ai{$i}@example.com"])->assertStatus(302);
+        }
+        $this->post(route('auth.forgot.store'), ['identifier' => 'ai9@example.com'])->assertStatus(429);
+
+        // Hết 1 phút: giới hạn theo giờ của quên mật khẩu vẫn còn hiệu lực.
+        $this->travel(2)->minutes();
+        $this->post(route('auth.forgot.store'), ['identifier' => 'ai10@example.com'])->assertStatus(429);
+    }
+
     public function test_malformed_json_to_payment_ipn_is_rejected_without_crash(): void
     {
         $response = $this->call('POST', route('checkout.momo_ipn') ?: '/thanh-toan/momo/ipn', [], [], [], [
@@ -106,5 +129,29 @@ class A10ExceptionalConditionsTest extends TestCase
 
         $this->expectException(OtpError::class);
         Otp::issue('login_2fa', 'email', $user->email, $user->id);
+    }
+
+    /** Dữ liệu cá nhân mã hóa bị sửa trong CSDL: trang lỗi chung (fail closed), ghi field_tamper để cảnh báo admin. */
+    public function test_tampered_encrypted_field_fails_closed_and_is_logged(): void
+    {
+        $user = \App\Models\User::query()->forceCreate([
+            'email' => 'tamper@example.com', 'full_name' => 'Nguyễn Văn A',
+            'password_hash' => \App\Services\Passwords::hash('MatKhau!2025xyz'), 'email_verified' => true,
+            'phone_enc' => 'v1:'.base64_encode(str_repeat('x', 40)), 'phone_hash' => str_repeat('a', 64),
+            'phone_verified' => false, 'role' => 'customer', 'is_active' => true, 'failed_logins' => 0,
+            'session_version' => 1, 'totp_enabled' => false, 'mfa_email' => false, 'mfa_sms' => false,
+            'password_changed_at' => now(),
+        ]);
+        $this->actingAs($user)->withSession([
+            \App\Http\Middleware\SessionGuard::KEY_AUTH_AT => time(),
+            \App\Http\Middleware\SessionGuard::KEY_LAST_SEEN => time(),
+            \App\Http\Middleware\SessionGuard::KEY_AUTH_SV => 1,
+        ]);
+
+        $this->get(route('account.security'))
+            ->assertStatus(500)
+            ->assertDontSee('DecryptionFailed')
+            ->assertDontSee(str_repeat('x', 10));
+        $this->assertDatabaseHas('security_events', ['event' => 'field_tamper', 'user_id' => $user->id]);
     }
 }

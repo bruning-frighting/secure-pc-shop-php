@@ -56,7 +56,10 @@ final class LoginController extends Controller
             return $this->failed();
         }
 
-        if (! $user->is_active || ! Passwords::verify($password, $user->password_hash)) {
+        // Luôn kiểm mật khẩu trước (tốn một lần Argon2id) rồi mới xét is_active: tài khoản bị vô hiệu hóa
+        // không được trả lời nhanh hơn các nhánh khác (F9).
+        $passwordOk = Passwords::verify($password, $user->password_hash);
+        if (! $user->is_active || ! $passwordOk) {
             $failed = (int) $user->failed_logins + 1;
             $attrs = ['failed_logins' => $failed];
             if ($failed >= self::MAX_FAILED_LOGINS) {
@@ -117,6 +120,10 @@ final class LoginController extends Controller
             return null;
         }
 
-        return User::query()->where('phone_hash', FieldCrypto::phoneHash(Address::normalizePhone($identifier)))->first();
+        // Chỉ đăng nhập bằng SĐT ĐÃ XÁC MINH: không ai dùng được số của người khác mà mình chưa chứng minh sở hữu.
+        return User::query()
+            ->where('phone_hash', FieldCrypto::phoneHash(Address::normalizePhone($identifier)))
+            ->where('phone_verified', true)
+            ->first();
     }
 }

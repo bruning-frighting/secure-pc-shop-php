@@ -13,7 +13,7 @@
   function csrfToken() {
     var m = $('meta[name="csrf-token"]');
     if (m) return m.getAttribute("content");
-    var i = $('input[name="csrf_token"]');
+    var i = $('input[name="_token"]');
     return i ? i.value : "";
   }
 
@@ -203,7 +203,8 @@
   function postJSON(url, data) {
     return fetch(url, {
       method: "POST", credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+      // Laravel chỉ đọc header X-CSRF-TOKEN / X-XSRF-TOKEN (tên header kiểu Flask-WTF bị bỏ qua -> 419).
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-TOKEN": csrfToken() },
       body: JSON.stringify(data || {})
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
@@ -232,8 +233,10 @@
     btn.addEventListener("click", function () {
       if (!supported(btn)) return;
       var nameInput = $("[data-passkey-name]");
+      var pwInput = $("[data-passkey-password]");
       btn.disabled = true;
-      postJSON(btn.getAttribute("data-begin")).then(function (o) {
+      postJSON(btn.getAttribute("data-begin"), { password: pwInput ? pwInput.value : "" }).then(function (o) {
+        if (pwInput) pwInput.value = "";
         o.challenge = b64urlToBuf(o.challenge);
         o.user.id = b64urlToBuf(o.user.id);
         (o.excludeCredentials || []).forEach(function (c) { c.id = b64urlToBuf(c.id); });

@@ -38,29 +38,29 @@ Route::post('/dat-lai-mat-khau', [PasswordResetController::class, 'reset'])->mid
 // Tài khoản (yêu cầu đăng nhập)
 Route::middleware('auth.shop')->group(function () {
     Route::get('/tai-khoan', [ProfileController::class, 'show'])->name('account.profile');
-    Route::post('/tai-khoan', [ProfileController::class, 'update'])->name('account.profile.store');
+    Route::post('/tai-khoan', [ProfileController::class, 'update'])->middleware('throttle:reauth')->name('account.profile.store');
     Route::get('/tai-khoan/xac-minh-sdt', [ProfileController::class, 'verifyPhoneForm'])->name('account.verify_phone');
     Route::post('/tai-khoan/xac-minh-sdt/gui-ma', [ProfileController::class, 'sendPhoneCode'])->middleware('throttle:10,1')->name('account.verify_phone.send');
     Route::post('/tai-khoan/xac-minh-sdt', [ProfileController::class, 'verifyPhone'])->middleware('throttle:10,1')->name('account.verify_phone.store');
 
     Route::get('/tai-khoan/bao-mat', [SecurityController::class, 'show'])->name('account.security');
     Route::get('/tai-khoan/doi-mat-khau', [SecurityController::class, 'changePasswordForm'])->name('account.change_password');
-    Route::post('/tai-khoan/doi-mat-khau', [SecurityController::class, 'changePassword'])->middleware('throttle:5,1')->name('account.change_password.store');
+    Route::post('/tai-khoan/doi-mat-khau', [SecurityController::class, 'changePassword'])->middleware(['throttle:5,1', 'throttle:reauth'])->name('account.change_password.store');
     Route::post('/tai-khoan/dang-xuat-tat-ca', [SecurityController::class, 'logoutAll'])->middleware('throttle:5,1')->name('account.logout_all');
 
     Route::get('/tai-khoan/bao-mat/ung-dung', [SecurityController::class, 'totpSetup'])->name('account.totp_setup');
-    Route::post('/tai-khoan/bao-mat/ung-dung', [SecurityController::class, 'totpConfirm'])->middleware('throttle:10,1')->name('account.totp_setup.store');
-    Route::post('/tai-khoan/bao-mat/ung-dung/tat', [SecurityController::class, 'totpDisable'])->middleware('throttle:5,1')->name('account.totp_disable');
+    Route::post('/tai-khoan/bao-mat/ung-dung', [SecurityController::class, 'totpConfirm'])->middleware(['throttle:10,1', 'throttle:reauth'])->name('account.totp_setup.store');
+    Route::post('/tai-khoan/bao-mat/ung-dung/tat', [SecurityController::class, 'totpDisable'])->middleware(['throttle:5,1', 'throttle:reauth'])->name('account.totp_disable');
 
     Route::get('/tai-khoan/bao-mat/{channel}/bat', [SecurityController::class, 'mfaChannelForm'])->whereIn('channel', ['email', 'sms'])->name('account.mfa_channel');
     Route::post('/tai-khoan/bao-mat/{channel}/bat/gui-ma', [SecurityController::class, 'mfaChannelSend'])->whereIn('channel', ['email', 'sms'])->middleware('throttle:10,1')->name('account.mfa_channel.send');
     Route::post('/tai-khoan/bao-mat/{channel}/bat/xac-nhan', [SecurityController::class, 'mfaChannelConfirm'])->whereIn('channel', ['email', 'sms'])->middleware('throttle:10,1')->name('account.mfa_channel.confirm');
-    Route::post('/tai-khoan/bao-mat/{channel}/tat', [SecurityController::class, 'mfaChannelDisable'])->whereIn('channel', ['email', 'sms'])->middleware('throttle:5,1')->name('account.mfa_channel.disable');
-    Route::post('/tai-khoan/bao-mat/khoa/{cid}/go', [SecurityController::class, 'passkeyRemove'])->whereNumber('cid')->middleware('throttle:5,1')->name('account.passkey.remove');
+    Route::post('/tai-khoan/bao-mat/{channel}/tat', [SecurityController::class, 'mfaChannelDisable'])->whereIn('channel', ['email', 'sms'])->middleware(['throttle:5,1', 'throttle:reauth'])->name('account.mfa_channel.disable');
+    Route::post('/tai-khoan/bao-mat/khoa/{cid}/go', [SecurityController::class, 'passkeyRemove'])->whereNumber('cid')->middleware(['throttle:5,1', 'throttle:reauth'])->name('account.passkey.remove');
 
     Route::get('/tai-khoan/don-hang', [OrderController::class, 'index'])->name('account.orders');
     Route::get('/tai-khoan/don-hang/{code}', [OrderController::class, 'show'])->where('code', '[A-Za-z0-9\-_]+')->name('account.order_detail');
 
-    Route::post('/khoa-bao-mat/dang-ky/bat-dau', [PasskeyController::class, 'registerBegin'])->middleware('throttle:10,1')->name('passkey.register_begin');
+    Route::post('/khoa-bao-mat/dang-ky/bat-dau', [PasskeyController::class, 'registerBegin'])->middleware(['throttle:10,1', 'throttle:reauth'])->name('passkey.register_begin');
     Route::post('/khoa-bao-mat/dang-ky/hoan-tat', [PasskeyController::class, 'registerFinish'])->middleware('throttle:10,1')->name('passkey.register_finish');
 });

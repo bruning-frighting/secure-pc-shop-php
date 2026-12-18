@@ -18,6 +18,19 @@ class CheckoutRequest extends FormRequest
         return true;
     }
 
+    /** Chuyển khoản chỉ bật khi đã cấu hình tài khoản thật của cửa hàng (không có tài khoản mặc định). */
+    public static function bankEnabled(): bool
+    {
+        return trim((string) config('payments.bank.bin')) !== ''
+            && trim((string) config('payments.bank.account_no')) !== '';
+    }
+
+    /** @return list<string> phương thức thanh toán được phép (allowlist) */
+    public static function allowedMethods(): array
+    {
+        return self::bankEnabled() ? ['cod', 'bank', 'vnpay', 'momo'] : ['cod', 'vnpay', 'momo'];
+    }
+
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
@@ -33,7 +46,7 @@ class CheckoutRequest extends FormRequest
             'ward' => ['required', 'string', 'max:10'],
             'street' => ['required', 'string', 'min:5', 'max:150', fn (string $attr, mixed $value, \Closure $fail) => self::matches($value, Address::STREET_RE, $fail, 'Địa chỉ chỉ gồm chữ, số và các dấu , . / -')],
             'note' => ['nullable', 'string', 'max:500'],
-            'payment_method' => ['required', 'string', 'in:cod,bank,vnpay,momo'],
+            'payment_method' => ['required', 'string', \Illuminate\Validation\Rule::in(self::allowedMethods())],
         ];
     }
 

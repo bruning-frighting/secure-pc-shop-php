@@ -125,7 +125,7 @@ final class Payments
             'vnp_ReturnUrl' => self::publicUrl('checkout.vnpay_return'),
             'vnp_IpAddr' => $clientIp,
             'vnp_CreateDate' => $now->format('YmdHis'),
-            'vnp_ExpireDate' => $now->copy()->addMinutes(15)->format('YmdHis'),
+            'vnp_ExpireDate' => $now->copy()->addMinutes(max(1, (int) config('payments.gateway_link_minutes')))->format('YmdHis'),
         ];
         $query = self::vnpayHashData($params).'&vnp_SecureHash='.self::vnpaySign($params);
         $base = self::vnpayIsMock() ? route('mockpay.vnpay', [], false) : (string) config('payments.vnpay.url');

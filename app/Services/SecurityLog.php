@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\Log;
 final class SecurityLog
 {
     /** Sự kiện gửi cảnh báo ngay cho admin, tối đa 1 mail/loại/15 phút. */
-    private const ALERT_EVENTS = ['payment_bad_signature', 'payment_amount_mismatch', 'field_tamper', 'account_locked'];
+    private const ALERT_EVENTS = [
+        'payment_bad_signature', 'payment_amount_mismatch', 'field_tamper', 'account_locked',
+        'payment_duplicate', 'password_reset_locked', 'payment_after_cancel',
+    ];
 
     public static function event(string $event, ?string $detail = null, ?int $userId = null): void
     {

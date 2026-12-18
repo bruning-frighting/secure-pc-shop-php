@@ -28,7 +28,7 @@ final class SecurityHeaders
 
         $csp = "default-src 'self'; script-src 'self' 'nonce-{$nonce}'; style-src 'self'; img-src 'self' data:; "
             ."font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; "
-            .'form-action '.self::GATEWAYS."; frame-ancestors 'none'";
+            ."form-action 'self' ".self::GATEWAYS."; frame-ancestors 'none'";
 
         if (config('security.https')) {
             $csp .= '; upgrade-insecure-requests';

@@ -16,7 +16,7 @@
             <a class="cart-thumb" href="{{ route('shop.product', ['slug' => $p->slug]) }}"><x-shop.product-img :p="$p" /></a>
             <div class="cart-info">
               <a class="cart-name" href="{{ route('shop.product', ['slug' => $p->slug]) }}">{{ $p->name }}</a>
-              <span class="muted small">Bảo hành {{ $p->warranty_months }} tháng@if ($p->stock <= 5) · Chỉ còn {{ $p->stock }} sản phẩm@endif</span>
+              <span class="muted small">Bảo hành {{ $p->warranty_months }} tháng @if ($p->stock <= 5) · Chỉ còn {{ $p->stock }} sản phẩm @endif</span>
               <div class="cart-unit"><strong>{{ money($p->price) }}</strong>@if ($p->old_price && $p->old_price > $p->price) <del>{{ money($p->old_price) }}</del>@endif</div>
             </div>
             <div class="qty" data-qty>

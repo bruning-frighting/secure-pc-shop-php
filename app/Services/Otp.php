@@ -11,12 +11,16 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
 
+use function Illuminate\Support\defer;
+
 /**
  * Mã OTP một lần. Chỉ lưu HMAC: code_hash ràng buộc (id, purpose, user_id, ref, mã) và target_hash cho đích nhận.
  * Khóa HMAC là OTP_HMAC_KEY riêng (N3), không dùng chung APP_KEY/SECRET_KEY.
  */
 final class Otp
 {
+    public const RESEND_WAIT_MESSAGE = 'Vui lòng đợi một chút trước khi yêu cầu mã mới.';
+
     public const PURPOSES = [
         'verify_email', 'verify_phone', 'reset_password', 'login_2fa', 'enable_mfa', 'order_lookup',
     ];
@@ -30,8 +34,12 @@ final class Otp
         'order_lookup' => 'tra cứu đơn hàng',
     ];
 
-    /** Phát hành mã mới, vô hiệu mã cũ cùng mục đích/đích, rồi gửi. Trả về id bản ghi OTP. */
-    public static function issue(string $purpose, string $channel, string $target, ?int $userId, ?string $ref = null): int
+    /**
+     * Phát hành mã mới, vô hiệu mã cũ cùng mục đích/đích, rồi gửi. Trả về id bản ghi OTP.
+     * $deferSend = true: gửi SAU khi đã trả phản hồi cho trình duyệt (dùng cho luồng không được lộ tài khoản có
+     * tồn tại hay không, vd quên mật khẩu: thời gian gửi email/SMS không còn nằm trong thời gian phản hồi).
+     */
+    public static function issue(string $purpose, string $channel, string $target, ?int $userId, ?string $ref = null, bool $deferSend = false): int
     {
         if (! in_array($purpose, self::PURPOSES, true) || ! in_array($channel, ['email', 'sms'], true)) {
             throw new InvalidArgumentException('Mục đích hoặc kênh OTP không hợp lệ.');
@@ -42,7 +50,7 @@ final class Otp
         $last = OtpCode::query()->where('purpose', $purpose)->where('target_hash', $targetHash)
             ->orderByDesc('id')->first();
         if ($last !== null && $last->created_at->diffInSeconds(now()) < $resend) {
-            throw new OtpError('Vui lòng đợi một chút trước khi yêu cầu mã mới.');
+            throw new OtpError(self::RESEND_WAIT_MESSAGE);
         }
 
         $code = (string) random_int(100000, 999999);
@@ -67,6 +75,18 @@ final class Otp
             return (int) $otp->id;
         });
 
+        if ($deferSend) {
+            defer(function () use ($channel, $target, $purpose, $code, $otpId): void {
+                try {
+                    self::send($channel, $target, $purpose, $code);
+                } catch (DeliveryError) {
+                    OtpCode::query()->whereKey($otpId)->update(['consumed_at' => now()]);
+                }
+            });
+
+            return $otpId;
+        }
+
         try {
             self::send($channel, $target, $purpose, $code);
         } catch (DeliveryError) {
@@ -79,21 +99,26 @@ final class Otp
 
     /**
      * Kiểm tra mã. Đúng user, đúng mục đích, đúng ref, chưa dùng, còn hạn, trong giới hạn số lần thử.
+     * $target (nếu có): mã phải được gửi tới ĐÚNG đích này. Dùng khi mã chứng minh quyền sở hữu một email/SĐT
+     * (xác minh SĐT, bật 2FA qua SMS/email): đổi SĐT sau khi nhận mã thì mã cũ không xác minh được số mới.
      * Mã đúng bị đánh dấu đã dùng ngay (dùng một lần).
      */
-    public static function verify(int $otpId, string $code, string $purpose, ?int $userId = null, ?string $ref = null): bool
+    public static function verify(int $otpId, string $code, string $purpose, ?int $userId = null, ?string $ref = null, ?string $target = null): bool
     {
         $code = trim($code);
         if (! preg_match('/^\d{6}$/', $code)) {
             return false;
         }
 
-        return DB::transaction(function () use ($otpId, $code, $purpose, $userId, $ref): bool {
+        return DB::transaction(function () use ($otpId, $code, $purpose, $userId, $ref, $target): bool {
             $rec = OtpCode::query()->whereKey($otpId)->lockForUpdate()->first();
             if ($rec === null || $rec->consumed_at !== null || $rec->expires_at->isPast()) {
                 return false;
             }
             if ($rec->purpose !== $purpose || $rec->user_id !== $userId || $rec->ref !== $ref) {
+                return false;
+            }
+            if ($target !== null && ! hash_equals((string) $rec->target_hash, self::targetHash($target))) {
                 return false;
             }
 

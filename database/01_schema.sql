@@ -204,6 +204,11 @@ CREATE TABLE dbo.payment_transactions (
   CONSTRAINT uq_provider_txn UNIQUE (provider, txn_ref)   -- chống ghi nhận trùng giao dịch
 );
 GO
+-- Tìm giao dịch theo đơn khi đang giữ khóa dòng (IPN, xác nhận chuyển khoản, hủy quá hạn): không có chỉ mục thì
+-- SQL Server quét cả bảng dưới khóa -> dễ chờ khóa / deadlock giữa các giao dịch đồng thời.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'idx_txn_order')
+  CREATE INDEX idx_txn_order ON dbo.payment_transactions(order_id, status);
+GO
 
 
 IF OBJECT_ID('dbo.security_events', 'U') IS NULL

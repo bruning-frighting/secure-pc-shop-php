@@ -57,11 +57,14 @@ class A05InjectionTest extends TestCase
         $this->useArrayMailer();
         $this->signIn($customer);
         $this->withSession(['cart' => [$product->id => 1]])->post('/thanh-toan', $this->checkoutPayload());
+        // Chỉ đơn đã giao xong / đã thanh toán mới được đánh giá.
+        \App\Models\Order::query()->latest('id')->firstOrFail()->forceFill(['status' => 'completed'])->save();
 
         $this->post(route('shop.review', ['slug' => $product->slug]), [
             'rating' => 5,
             'content' => '<img src=x onerror=alert(1)>',
         ]);
+        $this->assertDatabaseHas('reviews', ['product_id' => $product->id, 'content' => '<img src=x onerror=alert(1)>']);
 
         $response = $this->get(route('shop.product', ['slug' => $product->slug]))->assertOk();
         $response->assertSee('&lt;img', false);

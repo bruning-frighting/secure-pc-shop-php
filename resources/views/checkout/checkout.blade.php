@@ -7,6 +7,7 @@
     'vnpay' => ['Thẻ ATM / Visa / Mastercard qua VNPay', 'credit-card', 'Thẻ ATM nội địa, Visa, Mastercard, JCB.'],
     'momo' => ['Ví MoMo', 'wallet', 'Thanh toán nhanh qua ví điện tử MoMo.'],
 ])
+@php($payOptions = array_intersect_key($payOptions, array_flip(\App\Http\Requests\CheckoutRequest::allowedMethods())))
 <div class="container">
   <ol class="steps">
     <li class="done"><span>1</span>Giỏ hàng</li>

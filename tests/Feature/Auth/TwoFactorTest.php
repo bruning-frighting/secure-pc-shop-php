@@ -48,7 +48,7 @@ class TwoFactorTest extends TestCase
         [$user] = $this->userWithTotp();
 
         // Throttle theo IP dùng chung giữa login và 2FA; khóa theo tài khoản mới là thứ đang được kiểm thử.
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(\App\Http\Middleware\ThrottlePerRoute::class);
         for ($i = 0; $i < 6; $i++) {
             $this->post(route('auth.login.store'), ['identifier' => $user->email, 'password' => self::PASSWORD]);
             $this->post(route('auth.login_2fa.store'), ['code' => '000000']);

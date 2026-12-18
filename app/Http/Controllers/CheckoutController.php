@@ -36,7 +36,8 @@ use Throwable;
  */
 class CheckoutController extends Controller
 {
-    private const ONLINE_METHODS = ['vnpay', 'momo'];
+    /** Phương thức chuyển khách sang cổng thanh toán (tạo giao dịch). Chuyển khoản do admin đối soát nên không nằm ở đây. */
+    private const GATEWAY_METHODS = ['vnpay', 'momo'];
 
     /** N10: số lần tra cứu sai tối đa cho MỖI mã đơn trong một giờ (độc lập IP). */
     private const LOOKUP_MAX_FAILURES = 5;
@@ -102,7 +103,7 @@ class CheckoutController extends Controller
         );
         $this->sendConfirmation($order, $data['email']);
 
-        if (in_array($order->payment_method, self::ONLINE_METHODS, true)) {
+        if (in_array($order->payment_method, self::GATEWAY_METHODS, true)) {
             return redirect()->route('checkout.pay', ['code' => $order->order_code]);
         }
 
@@ -113,6 +114,7 @@ class CheckoutController extends Controller
     {
         $order = $this->myOrder($request, $code);
         $bank = $order->payment_method === 'bank' && $order->payment_status !== 'paid'
+            && $order->status !== 'cancelled' && CheckoutRequest::bankEnabled()
             ? $this->bankInfo($order)
             : null;
 
@@ -127,10 +129,14 @@ class CheckoutController extends Controller
     public function pay(Request $request, string $code): RedirectResponse
     {
         $order = $this->myOrder($request, $code);
-        if (! in_array($order->payment_method, self::ONLINE_METHODS, true)
+        if (! in_array($order->payment_method, self::GATEWAY_METHODS, true)
             || $order->payment_status === 'paid'
             || $order->status === 'cancelled') {
             return redirect()->route('checkout.done', ['code' => $order->order_code]);
+        }
+        if (OrderService::paymentWindowClosed($order)) {
+            return redirect()->route('checkout.done', ['code' => $order->order_code])
+                ->with('warning', 'Đơn hàng đã quá hạn thanh toán và sẽ được hủy tự động. Vui lòng đặt lại đơn mới.');
         }
 
         $txnRef = Payments::newTxnRef($order->order_code);

@@ -31,6 +31,29 @@ class ShopPagesTest extends TestCase
             ->assertSee('Chuột Beta');
     }
 
+    /** Hồi quy lỗi 2 (báo cáo III.6.2): @if dính liền chữ không được biên dịch và hiện thô trên trang. */
+    public function test_product_and_cart_pages_render_no_raw_blade_directives(): void
+    {
+        $product = $this->makeProduct([
+            'name' => 'Card đồ họa Delta',
+            'price' => (int) config('payments.shipping.free_from') + 1000,
+            'stock' => 3,
+        ]);
+
+        $this->get(route('shop.product', ['slug' => $product->slug]))
+            ->assertOk()
+            ->assertSee('Miễn phí giao hàng')
+            ->assertDontSee('@if', false)
+            ->assertDontSee('@endif', false);
+
+        $this->post(route('cart.add'), ['product_id' => $product->id, 'qty' => 1])->assertRedirect();
+        $this->get(route('cart.view'))
+            ->assertOk()
+            ->assertSee('Chỉ còn 3 sản phẩm')
+            ->assertDontSee('@if', false)
+            ->assertDontSee('@endif', false);
+    }
+
     public function test_inactive_product_is_not_found(): void
     {
         $product = $this->makeProduct(['is_active' => false]);

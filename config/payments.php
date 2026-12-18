@@ -33,11 +33,21 @@ return [
         'secret' => env('MOCK_GATEWAY_SECRET', ''),
     ],
 
-    // Chuyển khoản VietQR (NAPAS 247)
+    // Chuyển khoản VietQR (NAPAS 247). KHÔNG có số tài khoản mặc định: thiếu cấu hình thì tắt phương thức
+    // chuyển khoản (fail closed), tránh khách chuyển tiền vào một tài khoản mẫu không thuộc cửa hàng.
     'bank' => [
-        'bin' => env('BANK_BIN') ?: '970422',
-        'name' => env('BANK_NAME') ?: 'MB Bank',
-        'account_no' => env('BANK_ACCOUNT_NO') ?: '0000123456789',
-        'account_name' => env('BANK_ACCOUNT_NAME') ?: 'CONG TY SECUREPC',
+        'bin' => (string) env('BANK_BIN', ''),
+        'name' => (string) env('BANK_NAME', ''),
+        'account_no' => (string) env('BANK_ACCOUNT_NO', ''),
+        'account_name' => (string) env('BANK_ACCOUNT_NAME', ''),
     ],
+
+    // A06: đơn trả trước chưa thanh toán quá hạn sẽ bị hủy và hoàn tồn kho (lệnh orders:expire-unpaid).
+    // Cổng VNPay/MoMo: link thanh toán hết hạn sau 15 phút nên 30 phút là đủ. Chuyển khoản chờ admin đối soát.
+    'unpaid_ttl_minutes' => (int) env('UNPAID_ORDER_TTL_MINUTES', 30),
+    // Thời hạn link thanh toán VNPay (vnp_ExpireDate) và thời gian chờ thêm IPN đến muộn: trong khoảng này
+    // đơn đang được thanh toán không bị hủy quá hạn.
+    'gateway_link_minutes' => (int) env('GATEWAY_LINK_MINUTES', 15),
+    'ipn_grace_minutes' => (int) env('IPN_GRACE_MINUTES', 15),
+    'bank_unpaid_ttl_hours' => (int) env('BANK_UNPAID_ORDER_TTL_HOURS', 24),
 ];

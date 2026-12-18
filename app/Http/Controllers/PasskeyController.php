@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Auth\Concerns\LoginFlow;
 use App\Models\User;
 use App\Models\WebAuthnCredential;
+use App\Services\Passwords;
 use App\Services\SecurityLog;
 use App\Services\Totp;
 use Cose\Algorithm\Manager as AlgorithmManager;
@@ -44,9 +45,19 @@ final class PasskeyController extends Controller
 
     private const LOCKED_MESSAGE = 'Nhập sai mã quá nhiều lần. Vui lòng đăng nhập lại.';
 
-    public function registerBegin(Request $request): Response
+    public function registerBegin(Request $request): Response|JsonResponse
     {
         $user = $request->user();
+
+        // Xác nhận lại mật khẩu: passkey là một cách 2FA, phiên bị chiếm không được gắn khóa của kẻ tấn công.
+        $password = $request->input('password');
+        if (! is_string($password) || $password === '' || strlen($password) > 128
+            || ! Passwords::verify($password, $user->password_hash)) {
+            SecurityLog::event('reauth_failed', 'passkey_register', $user->id);
+
+            return response()->json(['ok' => false, 'error' => 'Mật khẩu xác nhận không đúng.'], 403);
+        }
+
         $challenge = random_bytes(32);
         $request->session()->put('webauthn_reg_challenge', Base64UrlSafe::encodeUnpadded($challenge));
 

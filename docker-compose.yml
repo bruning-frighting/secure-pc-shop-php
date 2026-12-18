@@ -74,6 +74,37 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
+  # A06: hủy đơn trả trước quá hạn chưa thanh toán và hoàn tồn kho, 5 phút một lần.
+  # Dùng vòng lặp sh thay cho schedule:work vì php.ini tắt proc_open/exec (schedule:work cần tạo tiến trình con).
+  scheduler:
+    image: securepc-php:local
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      HTTPS: "true"
+      DB_CONNECTION: sqlsrv
+      DB_HOST: db
+      DB_PORT: "1433"
+      DB_DATABASE: SecureShop
+      DB_ENCRYPT: "yes"
+      DB_TRUST_SERVER_CERT: "false"
+    command: ["sh", "-c", "while :; do php artisan orders:expire-unpaid --no-interaction || true; sleep 300; done"]
+    volumes:
+      - ./deploy/mssql/certs/ca.crt:/run/secrets/mssql-ca.pem:ro
+      - appstorage:/var/www/storage
+      - bootstrapcache:/var/www/bootstrap/cache
+    depends_on:
+      app:
+        condition: service_started
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
   # Chạy một lần để tạo CSDL/login/bảng/dữ liệu mẫu: docker compose --profile setup run --rm setup
   # (dùng scripts/setup_db.sh). Chỉ service này đọc .env.admin ngoài db.
   setup:
